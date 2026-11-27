@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in — Web terminal</title>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body class="page-login">
+
+<main class="app-login">
+  <div>
+    <div class="card">
+      <p class="mark" aria-hidden="true">&gt;<i></i></p>
+      <h1>Web terminal</h1>
+      <p class="card__sub">Sign in to open a shell on this server.</p>
+
+      {% if cleartext %}
+      <div class="note">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 1.6 13.6h12.8L8 2Z"/><path d="M8 6.6v3.4"/><path d="M8 11.7v.3"/></svg>
+        <p><b>Cleartext connection.</b> The password and terminal traffic are not encrypted.</p>
+      </div>
+      {% endif %}
+
+      <form method="post" action="/login" autocomplete="on" id="wt-login-form">
+        <div class="field">
+          <label class="flabel" for="password">Password</label>
+          <div class="inp has-toggle">
+            <input id="password" name="password" type="password" required
+                   autocomplete="current-password" autocapitalize="off"
+                   spellcheck="false" autofocus>
+            <button type="button" class="show" id="wt-show"
+                    aria-pressed="false" aria-label="Show password">Show</button>
+          </div>
+        </div>
+
+        <p class="err" id="wt-login-error" role="alert" hidden>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4"/><path d="M8 4.8v3.9"/><path d="M8 11.1v.01"/></svg>
+          <span id="wt-login-error-text"></span>
+        </p>
+        <p class="sr-only" id="wt-login-status" role="status" aria-live="polite"></p>
+
+        <button type="submit" class="btn btn--primary btn--lg" id="wt-signin">
+          <span class="spinner" id="wt-signin-spinner" aria-hidden="true" hidden></span>
+          <span id="wt-signin-label">Sign in</span>
+        </button>
+      </form>
+    </div>
+    <p class="origin" id="wt-origin"></p>
+  </div>
+</main>
+
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Web terminal</title>
+<link rel="stylesheet" href="/static/vendor/xterm.css">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/vendor/xterm.js" defer></script>
+<script src="/static/vendor/addon-fit.js" defer></script>
+<script src="/static/app.js" defer></script>
+</head>
+<body class="page-console">
+
+<div class="app" id="wt-app">
+
+  <div class="strip">
+    <div class="scroller" id="wt-scroller">
+      <div class="tablist" role="tablist" aria-label="Open tabs" id="wt-tablist"></div>
+    </div>
+    <button type="button" class="btn btn--secondary strip__new" id="wt-newtab"
+            aria-haspopup="dialog">
+      <span class="plus" aria-hidden="true"></span>New tab
+    </button>
+    <span class="strip__spacer"></span>
+    {% if cleartext %}
+    <span class="badge">
+      <svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5" width="8" height="6" rx="1"/><path d="M4 5V3.5a2 2 0 0 1 4 0V5"/></svg>
+      Cleartext
+      <span class="sr-only">This page is served over plain HTTP. Traffic is not encrypted.</span>
+    </span>
+    {% endif %}
+  </div>
+
+  <div class="session" id="wt-session" hidden>
+    <span class="status" id="wt-state" role="status" aria-live="polite" aria-atomic="true">
+      <span class="status__dot" aria-hidden="true"></span><span id="wt-state-text">Connecting…</span>
+    </span>
+    <span class="session__target">Target <b id="wt-target"></b></span>
+    <span class="session__spacer"></span>
+    <span class="session__actions">
+      <button type="button" class="btn btn--secondary" id="wt-paste" disabled>Paste</button>
+      <button type="button" class="btn btn--secondary" id="wt-copy" disabled
+              title="Select text in the terminal to copy.">Copy</button>
+    </span>
+  </div>
+
+  <div class="term" id="wt-term" role="tabpanel" hidden></div>
+
+  <div class="endbar" id="wt-endbar" hidden>
+    <div class="endbar__text" role="status" aria-live="polite" aria-atomic="true">
+      <span class="endbar__title" id="wt-end-title"></span>
+      <span class="endbar__detail" id="wt-end-detail"></span>
+    </div>
+    <button type="button" class="btn btn--primary" id="wt-reconnect"
+            aria-describedby="wt-end-detail">Reconnect</button>
+  </div>
+
+  <div class="empty" id="wt-empty" hidden>
+    <div class="panel">
+      <h2 class="panel__title">No open tabs</h2>
+      <p class="panel__body">Open a tab to start a shell on a target.</p>
+      <div class="panel__actions">
+        <button type="button" class="btn btn--primary" id="wt-empty-newtab">New tab</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="scrim" id="wt-scrim" hidden></div>
+
+  <div class="toast" id="wt-toast" role="status" aria-live="polite" hidden></div>
+
+  <p class="sr-only" id="wt-cap-reason"></p>
+  <p class="sr-only" id="wt-live" role="status" aria-live="polite" aria-atomic="true"></p>
+</div>
+
+<dialog class="dialog" id="wt-newtab-dialog" aria-labelledby="wt-newtab-title">
+  <h3 id="wt-newtab-title">New tab</h3>
+  <p>The target is fixed for the life of the tab. Open another tab to use a different one.</p>
+  <div class="dialog__field">
+    <label class="flabel" for="wt-target-select">Target</label>
+    <div class="select">
+      <select id="wt-target-select"></select>
+    </div>
+  </div>
+  <div class="dialog__actions">
+    <button type="button" class="btn btn--secondary" id="wt-newtab-cancel">Cancel</button>
+    <button type="button" class="btn btn--primary" id="wt-newtab-open">Open tab</button>
+  </div>
+</dialog>
+
+<dialog class="dialog" id="wt-paste-dialog" aria-labelledby="wt-paste-title">
+  <h3 id="wt-paste-title">Paste</h3>
+  <div class="dialog__field">
+    <label class="flabel" for="wt-paste-text">Text to paste</label>
+    <textarea id="wt-paste-text" class="textarea" spellcheck="false"></textarea>
+    <p class="hint" id="wt-paste-hint">The terminal receives this text as if you typed it.</p>
+  </div>
+  <div class="dialog__actions">
+    <button type="button" class="btn btn--secondary" id="wt-paste-cancel">Cancel</button>
+    <button type="button" class="btn btn--primary" id="wt-paste-send">Send to terminal</button>
+  </div>
+</dialog>
+
+<template id="wt-icon-close">
+  <svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="m1 1 8 8M9 1 1 9"/></svg>
+</template>
+
+<script type="application/json" id="wt-config">{{ {
+  "targets": targets,
+  "default_target": default_target,
+  "max_sessions": max_sessions,
+  "cleartext": cleartext,
+  "session_hours": session_hours
+} | tojson }}</script>
+
+</body>
+</html>

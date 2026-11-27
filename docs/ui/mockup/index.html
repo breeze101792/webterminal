@@ -1,0 +1,1046 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Web terminal — design demonstration</title>
+<style>
+:root {
+  color-scheme: dark;
+
+  /* Tokens — copied from assets/spec.css :root. */
+  --bg: #0B0F14;
+  --surface: #111821;
+  --surface-2: #18212C;
+  --surface-3: #1F2A36;
+  --overlay: rgba(5, 8, 12, 0.72);
+  --border: #2A3542;
+  --border-control: #617083;
+  --warning-bg: #2A2113;
+  --warning-border: #8A6A28;
+  --danger-bg: #2E1A1B;
+
+  /* Text, accent and state — guidelines §2.2 */
+  --text: #E6EDF3;
+  --text-muted: #A8B4C0;
+  --text-faint: #8593A2;
+  --text-disabled: #6F7C8A;
+  --accent: #6FD8E8;
+  --accent-hover: #8DE4F0;
+  --accent-active: #52C3D4;
+  --accent-ink: #062126;
+  --success: #6EE787;
+  --warning: #E9C46A;
+  --danger: #FF8A80;
+  --focus: #A5EFFA;
+
+  /* Terminal — guidelines §2.3 */
+  --term-bg: #0B0F14;
+  --term-fg: #E6EDF3;
+  --term-cursor: #6FD8E8;
+  --term-selection: #3E6879;
+  --term-selection-fg: #F0F6FC;
+  --term-selection-inactive: #2C4652;
+  --ansi-black: #708090;
+  --ansi-red: #FF7B72;
+  --ansi-green: #7EE787;
+  --ansi-yellow: #E3B341;
+  --ansi-blue: #79C0FF;
+  --ansi-magenta: #D2A8FF;
+  --ansi-cyan: #76E3EA;
+  --ansi-white: #D5DEE8;
+  --ansi-bright-black: #8A97A5;
+  --ansi-bright-red: #FFA198;
+  --ansi-bright-green: #B3F5BC;
+  --ansi-bright-yellow: #F2CC60;
+  --ansi-bright-blue: #A5D6FF;
+  --ansi-bright-magenta: #E2C5FF;
+  --ansi-bright-cyan: #A5F3FC;
+  --ansi-bright-white: #F0F6FC;
+
+  /* Type — guidelines §3 */
+  --font-ui: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+             "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Cascadia Mono", "SFMono-Regular", Menlo, Consolas,
+               "DejaVu Sans Mono", "Liberation Mono", monospace;
+
+  /* Spacing — guidelines §4 */
+  --space-1: 4px;  --space-2: 8px;  --space-3: 12px; --space-4: 16px;
+  --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px;
+  --space-12: 48px; --space-16: 64px;
+
+  /* Radii, borders, shadows — guidelines §5 */
+  --radius-sm: 4px; --radius-md: 6px; --radius-lg: 10px;
+  --border-w: 1px;
+  --shadow-card: 0 1px 2px rgba(0,0,0,.4), 0 16px 40px rgba(0,0,0,.45);
+  --shadow-bar: 0 -8px 24px rgba(0,0,0,.25);
+  --shadow-toast: 0 8px 24px rgba(0,0,0,.5);
+
+  /* Motion — guidelines §6 */
+  --motion-fast: 120ms; --motion-base: 180ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+}
+
+/* ===========================================================================
+   Web terminal — the product
+   Every rule below is the design, rendered at 1:1 inside a 1280 x 800 frame.
+   Tokens come from spec.css (:root); this file never invents a colour.
+
+   Static states are classes, because a specification page has no JavaScript:
+     .is-hover .is-active .is-focus .is-disabled .is-invalid .is-selected
+   =========================================================================== */
+
+.frame {
+  width: 1280px; height: 800px;
+  position: relative; overflow: hidden;
+  background: var(--bg); color: var(--text);
+  font: 400 14px/1.5 var(--font-ui);
+}
+.frame--900 { width: 900px; }
+
+/* ===========================================================================
+   Login — guidelines §7.3, login.md
+   =========================================================================== */
+.app-login {
+  position: absolute; inset: 0;
+  display: grid; place-items: center; padding: 24px;
+}
+.card {
+  width: 384px; max-width: calc(100vw - 48px);
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-card);
+  padding: var(--space-8);
+}
+.mark {
+  margin: 0 0 20px;
+  font: 500 15px/1 var(--font-mono); color: var(--accent);
+  letter-spacing: .06em;
+}
+.mark i {
+  display: inline-block; width: 7px; height: 14px; margin-left: 2px;
+  background: var(--accent); vertical-align: -2px; opacity: .85;
+}
+.card h1 { margin: 0; font: 600 28px/1.2 var(--font-ui); letter-spacing: -0.01em; }
+.card__sub { margin: 8px 0 24px; color: var(--text-muted); font-size: 14px; }
+
+.note {
+  display: flex; gap: 8px; align-items: flex-start;
+  background: var(--warning-bg); border-left: 3px solid var(--warning);
+  border-radius: var(--radius-md); padding: 8px 12px; margin: 0 0 24px;
+}
+.note svg { flex: 0 0 14px; width: 14px; height: 14px; margin-top: 2px; stroke: var(--warning); fill: none; stroke-width: 1.4; }
+.note p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-muted); }
+.note b { display: block; color: var(--warning); font-weight: 600; }
+
+.field { margin: 0 0 8px; }
+.flabel {
+  display: block; margin: 0 0 4px;
+  font: 500 13px/1.2 var(--font-ui); color: var(--text);
+}
+.inp {
+  position: relative; height: 40px; border-radius: var(--radius-md);
+  background: var(--surface-2); border: 1px solid var(--border-control);
+  display: flex; align-items: center; padding: 0 12px;
+  font: 400 16px/1.4 var(--font-ui); color: var(--text); letter-spacing: .12em;
+}
+.inp.has-toggle { padding-right: 64px; }
+.inp .show {
+  position: absolute; right: 4px; top: 4px;
+  height: 32px; padding: 0 8px; border-radius: var(--radius-md);
+  display: inline-flex; align-items: center;
+  font: 500 12px/1 var(--font-ui); color: var(--text-muted);
+  letter-spacing: 0;
+}
+.inp.is-focus { border-color: var(--border-control); outline: 2px solid var(--focus); outline-offset: 2px; }
+.inp.is-invalid { border-color: var(--danger); }
+.inp.is-disabled { background: var(--surface); border-color: var(--border); color: var(--text-disabled); }
+.inp .sel { background: var(--term-selection); color: var(--term-selection-fg); border-radius: 2px; }
+.err {
+  display: flex; gap: 6px; align-items: flex-start;
+  margin: 8px 0 0; font-size: 13px; line-height: 1.45; color: var(--danger);
+}
+.err svg { flex: 0 0 14px; width: 14px; height: 14px; margin-top: 2px; stroke: var(--danger); fill: none; stroke-width: 1.4; }
+.hint { margin: 8px 0 0; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
+.origin {
+  margin: 16px 0 0; text-align: center;
+  font: 400 12px/1.4 var(--font-mono); color: var(--text-faint);
+}
+
+/* ===========================================================================
+   Buttons — guidelines §8.1
+   =========================================================================== */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 32px; padding: 0 12px; border-radius: var(--radius-md);
+  border: 1px solid transparent; background: transparent;
+  font: 500 13px/1.2 var(--font-ui); letter-spacing: .01em; color: var(--text);
+  white-space: nowrap; text-decoration: none;
+}
+.btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.6; }
+.btn--primary { background: var(--accent); color: var(--accent-ink); }
+.btn--primary.is-hover { background: var(--accent-hover); }
+.btn--primary.is-active { background: var(--accent-active); }
+.btn--primary.is-disabled,
+.btn--primary.is-busy { background: var(--surface-2); color: var(--text-muted); }
+.btn--secondary { background: var(--surface-2); border-color: var(--border); color: var(--text); }
+.btn--secondary.is-hover { background: var(--surface-3); border-color: var(--border-control); }
+.btn--secondary.is-active { background: var(--surface); }
+.btn--secondary.is-disabled { background: var(--surface); border-color: var(--border); color: var(--text-disabled); }
+.btn--ghost { color: var(--text-muted); }
+.btn--ghost.is-hover { background: var(--surface-2); color: var(--text); }
+.btn--ghost.is-disabled { color: var(--text-disabled); }
+.btn--lg { height: 40px; padding: 0 16px; font: 600 14px/1.2 var(--font-ui); width: 100%; }
+.btn--block { width: 100%; }
+.btn.is-focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+.btn--danger { color: var(--danger); }
+.btn--danger.is-hover { background: var(--danger-bg); }
+
+.plus {
+  display: inline-block; width: 10px; height: 10px; position: relative;
+}
+.plus::before, .plus::after {
+  content: ""; position: absolute; background: currentColor; border-radius: 1px;
+}
+.plus::before { left: 4px; top: 0; width: 2px; height: 10px; }
+.plus::after { top: 4px; left: 0; height: 2px; width: 10px; }
+
+/* ===========================================================================
+   Console shell — guidelines §7.2, console.md §2
+   =========================================================================== */
+.app {
+  position: absolute; inset: 0;
+  display: grid; grid-template-rows: auto auto 1fr auto;
+  background: var(--bg); overflow: hidden;
+}
+
+/* ---- tab strip ---- */
+.strip {
+  height: 40px; display: flex; align-items: stretch; gap: 8px;
+  padding: 0 20px; background: var(--surface);
+  border-bottom: 1px solid var(--border); min-width: 0;
+}
+.tablist {
+  display: flex; align-items: stretch; gap: 2px;
+  min-width: 0; flex: 0 1 auto;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+}
+.tablist::-webkit-scrollbar { display: none; }
+.tab {
+  position: relative; display: flex; align-items: center; gap: 6px;
+  flex: 0 0 auto; min-width: 104px; max-width: 200px; height: 40px;
+  padding: 0 3px 0 12px;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  color: var(--text-muted); font: 500 13px/1.2 var(--font-ui);
+  letter-spacing: .01em; background: transparent;
+}
+.tab__mark { flex: 0 0 6px; width: 6px; height: 6px; border-radius: 50%; }
+.tab__label {
+  flex: 1 1 auto; min-width: 0; max-width: 140px;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.tab__x {
+  flex: 0 0 24px; width: 24px; height: 24px; border-radius: var(--radius-sm);
+  display: grid; place-items: center; color: var(--text-faint);
+}
+.tab__x svg { width: 10px; height: 10px; stroke: currentColor; stroke-width: 1.5; fill: none; }
+.tab.is-hover { background: var(--surface-2); color: var(--text); }
+.tab.is-active { background: var(--surface-3); color: var(--text); }
+.tab.is-active::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px;
+  background: var(--accent);
+}
+.tab.is-focus { outline: 2px solid var(--focus); outline-offset: -2px; }
+.tab.is-busy .tab__mark { background: var(--warning); }
+.tab.is-failed .tab__mark { background: var(--danger); }
+.tab.is-ended { color: var(--text-faint); }
+.tab.is-ended .tab__mark { border: 1px solid var(--text-faint); background: none; }
+
+.strip__new { align-self: center; }
+.strip__spacer { margin-left: auto; }
+.badge {
+  align-self: center; display: inline-flex; align-items: center; gap: 6px;
+  height: 22px; padding: 0 8px; border-radius: var(--radius-sm);
+  background: var(--warning-bg); border: 1px solid var(--warning-border);
+  color: var(--warning); font: 600 12px/1 var(--font-ui); letter-spacing: .04em;
+}
+.badge svg { width: 12px; height: 12px; stroke: var(--warning); fill: none; stroke-width: 1.5; }
+
+/* ---- per-tab session header ---- */
+.session {
+  height: 40px; display: flex; align-items: center; gap: 12px;
+  padding: 0 20px; background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.status { display: inline-flex; align-items: center; gap: 8px; font: 500 13px/1 var(--font-ui); }
+.status__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
+.status--connecting .status__dot { background: var(--warning); }
+.status--reconnecting .status__dot { background: var(--warning); }
+.status--closed .status__dot { background: var(--text-faint); }
+.status--failed .status__dot { background: var(--danger); }
+.status--connecting, .status--reconnecting { color: var(--text); }
+.session__target { font: 500 13px/1 var(--font-ui); color: var(--text-muted); }
+.session__target b { font-weight: 400; color: var(--text); }
+.session__spacer { margin-left: auto; }
+.session__actions { display: flex; gap: 8px; }
+
+/* ---- terminal ---- */
+.term {
+  position: relative; padding: 12px 16px 16px; background: var(--term-bg);
+  overflow: hidden; min-height: 0;
+  font: 400 14px/1.3 var(--font-mono); color: var(--term-fg);
+  letter-spacing: 0;
+}
+.term--padded-bottom { padding-bottom: 16px; }
+.term pre { margin: 0; font: inherit; }
+.term .row { display: block; white-space: pre; }
+.term .cursor {
+  display: inline-block; width: 8.4px; height: 16px; vertical-align: -3px;
+  background: var(--term-cursor);
+}
+.term .sel { background: var(--term-selection); color: var(--term-selection-fg); }
+.term .bold { font-weight: 700; }
+.term .dim { color: var(--ansi-bright-black); }
+.a-black { color: var(--ansi-black); } .a-red { color: var(--ansi-red); }
+.a-green { color: var(--ansi-green); } .a-yellow { color: var(--ansi-yellow); }
+.a-blue { color: var(--ansi-blue); } .a-magenta { color: var(--ansi-magenta); }
+.a-cyan { color: var(--ansi-cyan); } .a-white { color: var(--ansi-white); }
+.a-bblack { color: var(--ansi-bright-black); } .a-bred { color: var(--ansi-bright-red); }
+.a-bgreen { color: var(--ansi-bright-green); } .a-byellow { color: var(--ansi-bright-yellow); }
+.a-bblue { color: var(--ansi-bright-blue); } .a-bmagenta { color: var(--ansi-bright-magenta); }
+.a-bcyan { color: var(--ansi-bright-cyan); } .a-bwhite { color: var(--ansi-bright-white); }
+.bg-inverse { background: var(--ansi-white); color: var(--term-bg); }
+.bg-status { background: var(--surface-3); color: var(--term-fg); }
+.term .focus-ring {
+  position: absolute; inset: 0; pointer-events: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* ---- end bar ---- */
+.endbar {
+  display: flex; align-items: center; gap: 16px;
+  min-height: 56px; padding: 12px 20px;
+  background: var(--surface); border-top: 1px solid var(--border);
+  box-shadow: var(--shadow-bar);
+}
+.endbar__text { min-width: 0; }
+.endbar__title { display: block; font: 600 13px/1.4 var(--font-ui); color: var(--text); }
+.endbar__detail {
+  display: block; max-width: 70ch; font: 400 13px/1.5 var(--font-ui);
+  color: var(--text-muted);
+}
+.endbar .btn { margin-left: auto; }
+
+/* ---- centred panel and scrim ---- */
+.scrim {
+  position: absolute; inset: 80px 0 0 0; background: var(--overlay);
+  display: grid; place-items: center; padding: 24px;
+}
+.scrim--full { inset: 0; }
+.panel {
+  width: 400px; max-width: calc(100% - 48px);
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-card);
+  padding: 24px;
+}
+.panel__title { margin: 0 0 8px; font: 600 22px/1.25 var(--font-ui); }
+.panel__body { margin: 0 0 16px; font-size: 14px; line-height: 1.5; color: var(--text-muted); }
+.panel__row { display: flex; align-items: center; gap: 12px; font: 500 14px/1.4 var(--font-ui); }
+.panel__actions { display: flex; justify-content: flex-end; gap: 8px; }
+.spinner {
+  width: 18px; height: 18px; border-radius: 50%; flex: 0 0 18px;
+  border: 2px solid var(--border-control); border-top-color: var(--accent);
+}
+
+/* ---- empty state ---- */
+.empty {
+  position: absolute; inset: 40px 0 0 0;
+  display: grid; place-items: center; padding: 24px; background: var(--bg);
+}
+
+/* ---- dialog ---- */
+.dialog {
+  width: 420px; max-width: calc(100% - 48px);
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-card);
+  padding: 24px;
+}
+.dialog h3 { margin: 0 0 8px; font: 600 18px/1.3 var(--font-ui); }
+.dialog p { margin: 0 0 20px; font-size: 14px; color: var(--text-muted); max-width: none; }
+.dialog__field { margin: 0 0 20px; }
+.select {
+  position: relative; height: 32px; display: flex; align-items: center;
+  padding: 0 32px 0 8px; border-radius: var(--radius-md);
+  background: var(--surface-2); border: 1px solid var(--border-control);
+  font: 500 13px/1 var(--font-ui); color: var(--text);
+}
+.select::after {
+  content: ""; position: absolute; right: 12px; top: 11px;
+  width: 6px; height: 6px; border-right: 1.5px solid var(--text-muted);
+  border-bottom: 1.5px solid var(--text-muted); transform: rotate(45deg);
+}
+.dialog__actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ---- toast ---- */
+.toast {
+  position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
+  max-width: 420px; padding: 8px 12px; border-radius: var(--radius-md);
+  background: var(--surface-3); border: 1px solid var(--border);
+  box-shadow: var(--shadow-toast); font-size: 13px; color: var(--text);
+}
+
+/* ---- focus ring on the terminal ---- */
+.term.is-focus::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* The 900 frame's own rules, copied from screen-console-900.html: the narrowest
+   supported width, a 16 px gutter, and a tablist that is the only scroller. */
+.frame--900 .strip,
+.frame--900 .session { padding-left: var(--space-4); padding-right: var(--space-4); }
+.frame--900 .tab { flex: 0 0 auto; }
+.scroller {
+  position: relative; display: flex;
+  flex: 0 1 auto; min-width: 0;
+}
+.scroller .tablist { flex: 1 1 auto; width: 100%; }
+.scroller::after {
+  content: ""; position: absolute; top: 0; right: 0;
+  width: 16px; height: 40px; pointer-events: none;
+  background: linear-gradient(to right, transparent, var(--surface));
+}
+.term .row b { font-weight: 700; }
+
+/* ===========================================================================
+   Page shell — the demonstration page only. Every value below is a token.
+   =========================================================================== */
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--bg); }
+body {
+  margin: 0;
+  background: var(--bg); color: var(--text);
+  font: 400 14px/1.5 var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+.bar {
+  position: sticky; top: 0; z-index: 10;
+  background: var(--surface); border-bottom: 1px solid var(--border);
+}
+.bar__in {
+  max-width: 1336px; margin: 0 auto; padding: 0 var(--space-6);
+  height: 48px; display: flex; align-items: center; gap: var(--space-4);
+}
+.bar__mark {
+  margin: 0;
+  display: flex; align-items: baseline; gap: var(--space-2);
+  font: 600 13px/1 var(--font-ui); white-space: nowrap;
+}
+.bar__tag {
+  font: 400 12px/1 var(--font-mono); color: var(--text-faint);
+  letter-spacing: .06em;
+}
+.bar__links { display: flex; gap: 2px; margin-left: auto; }
+.bar__links a {
+  padding: 6px 9px; border-radius: var(--radius-md);
+  color: var(--text-muted); text-decoration: none;
+  font: 500 12px/1.2 var(--font-ui); white-space: nowrap;
+}
+.bar__links a:hover { background: var(--surface-2); color: var(--text); }
+.bar__links a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.page { max-width: 1336px; margin: 0 auto; padding: var(--space-6) var(--space-6) 96px; }
+.shot { margin: 0; scroll-margin-top: 72px; }
+.shot + .shot { margin-top: var(--space-12); }
+
+.lbl {
+  margin: 0 0 var(--space-3);
+  font: 500 12px/1.4 var(--font-mono); font-weight: 500;
+  color: var(--text-muted); letter-spacing: .04em;
+}
+.cap {
+  margin: 10px 0 0;
+  font: 400 12px/1.5 var(--font-ui); color: var(--text-faint);
+}
+
+/* Frame scale. Every wrapper below is exactly the scaled frame size. */
+:root { --k: 1; --k2: .47; }
+@media (max-width: 1399px) { :root { --k: .85; } }
+@media (max-width: 1140px) { :root { --k: .66; } }
+@media (max-width: 880px) { :root { --k: .5; --k2: .44; } }
+
+.fw {
+  width: calc(1280px * var(--k)); height: calc(800px * var(--k));
+  overflow: hidden; background: var(--bg);
+  box-shadow: 0 0 0 1px var(--border);
+}
+.fw > .frame { transform: scale(var(--k)); transform-origin: 0 0; }
+.fw--900 { width: 900px; height: 800px; }
+.fw--900 > .frame { transform: none; }
+
+.pair { display: flex; flex-wrap: wrap; gap: var(--space-6); }
+.pair > .fw { flex: 0 0 auto; }
+
+.fw--pair { width: calc(1280px * var(--k2)); height: calc(800px * var(--k2)); }
+.fw--pair > .frame { transform: scale(var(--k2)); }
+
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="bar__in">
+    <h1 class="bar__mark">Web terminal<span class="bar__tag">DESIGN</span></h1>
+    <nav class="bar__links" aria-label="Screens">
+      <a href="#s01">Login</a>
+      <a href="#s02">Console</a>
+      <a href="#s03">Tabs</a>
+      <a href="#s09">Dialogs</a>
+      <a href="#s10">900 px</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+<section class="shot" id="s01">
+  <h2 class="lbl">01 · Sign in</h2>
+  <div class="fw">
+    <div class="frame" role="img" aria-label="Login screen at rest: a 384 px card holds the prompt mark, the title Web terminal, the subtitle, a cleartext note, an empty password field with focus and a Show toggle, a full-width Sign in button, and the page origin below the card.">
+                <div class="app-login">
+                  <div>
+                    <div class="card">
+                      <p class="mark">&gt;<i></i></p>
+                      <h1>Web terminal</h1>
+                      <p class="card__sub">Sign in to open a shell on this server.</p>
+                      <div class="note">
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 1.6 13.6h12.8L8 2Z"/><path d="M8 6.6v3.4"/><path d="M8 11.7v.3"/></svg>
+                        <p><b>Cleartext connection.</b>The password and terminal traffic are not encrypted.</p>
+                      </div>
+                      <div class="field">
+                        <span class="flabel">Password</span>
+                        <div class="inp has-toggle is-focus"><span class="show">Show</span></div>
+                      </div>
+                      <span class="btn btn--primary btn--lg" style="margin-top:var(--space-5)">Sign in</span>
+                    </div>
+                    <p class="origin">http://192.168.1.20:8080</p>
+                  </div>
+                </div>
+              </div>
+  </div>
+  <p class="cap">One password, a cleartext warning, and nothing else.</p>
+</section>
+
+<section class="shot" id="s02">
+  <h2 class="lbl">02 · Connected, one shell</h2>
+  <div class="fw">
+    <div class="frame" role="img" aria-label="Console with one connected tab on the local shell: the tab strip holds the active tab labelled Local shell, New tab and the cleartext badge; the session row reads Connected, Target Local shell, with Paste enabled and Copy disabled; the terminal shows a Zephyr build with two warnings, a memory report, a git log graph, a passing host test run, and a prompt with a block cursor.">
+                <div class="app">
+                  <div class="strip">
+                    <div class="tablist" role="tablist" aria-label="Open tabs">
+                      <div class="tab is-active"><i class="tab__mark"></i><span class="tab__label">Local shell</span><span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></span></div>
+                    </div>
+                    <a class="btn btn--secondary strip__new"><i class="plus" aria-hidden="true"></i>New tab</a>
+                    <span class="strip__spacer"></span>
+                    <span class="badge"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5" width="8" height="6" rx="1"/><path d="M4 5V3.5a2 2 0 0 1 4 0V5"/></svg>Cleartext</span>
+                  </div>
+                  <div class="session">
+                    <span class="status"><i class="status__dot"></i>Connected</span>
+                    <span class="session__target">Target <b>Local shell</b></span>
+                    <span class="session__spacer"></span>
+                    <span class="session__actions"><a class="btn btn--secondary">Paste</a><a class="btn btn--secondary is-disabled">Copy</a></span>
+                  </div>
+                  <div class="term is-focus">
+                    <!-- Rows must be adjacent. A newline inside <pre> renders as an empty 18.2 px line. -->
+    <pre><span class="row"><span class="dim">Last login: Thu Nov 27 09:41:07 2026 from 192.168.1.20</span></span><span class="row"><span class="a-green bold">shaun@devbox</span>:<span class="a-cyan">~/app</span>$ west build -b nrf52840dk/nrf52840 app</span><span class="row">-- west build: generating a build system</span><span class="row">Loading Zephyr default modules (Zephyr base).</span><span class="row">-- Found Python3: /usr/bin/python3 (3.12.3) found</span><span class="row">-- Found dtc: /usr/bin/dtc (found suitable version "1.6.1")</span><span class="row">-- ZEPHYR_TOOLCHAIN_VARIANT: zephyr</span><span class="row">-- Configuring done</span><span class="row">-- Generating done</span><span class="row">-- Build files have been written to: /home/shaun/app/build</span><span class="row">[120/124] Building C object CMakeFiles/app.dir/src/sensor.c.obj</span><span class="row"><span class="a-yellow">/home/shaun/app/src/sensor.c:41:23: warning: unused variable 'err' [-Wunused-variable]</span></span><span class="row"><span class="dim">   41 |         int err = bme280_init(dev);</span></span><span class="row"><span class="dim">      |             ^~~</span></span><span class="row">[124/124] Linking C executable zephyr/zephyr.elf</span><span class="row"> </span><span class="row"><span class="dim">Memory region         Used Size  Region Size  %age Used</span></span><span class="row">           FLASH:      184232 B         1 MB     17.57%</span><span class="row">             RAM:       34216 B       256 KB     13.05%</span><span class="row">        IDT_LIST:           0 B         2 KB      0.00%</span><span class="row"> </span><span class="row"><span class="a-green bold">shaun@devbox</span>:<span class="a-cyan">~/app</span>$ git log --oneline --graph -5</span><span class="row">* a3f9c21 <span class="a-cyan">(HEAD -&gt; main)</span> uart: drop stale RX byte on framing error</span><span class="row">* 7c1e0d4 sensor: retry bme280 on bus fault</span><span class="row">*   e82b6af Merge branch 'bench-01'</span><span class="row">|\</span><span class="row">| * 4d0b7e2 boards: add bench-01 pinctrl overlay</span><span class="row">|/</span><span class="row">* 04d9ab1 proto: raise frame length to 64</span><span class="row"> </span><span class="row"><span class="a-green bold">shaun@devbox</span>:<span class="a-cyan">~/app</span>$ pytest -q tests/host</span><span class="row"><span class="a-green">12 passed in 0.84s</span></span><span class="row"> </span><span class="row"><span class="a-green bold">shaun@devbox</span>:<span class="a-cyan">~/app</span>$ <span class="cursor"></span></span></pre>
+                  </div>
+                </div>
+              </div>
+  </div>
+  <p class="cap">Two header rows, then nothing but the terminal buffer.</p>
+</section>
+
+<section class="shot" id="s03">
+  <h2 class="lbl">03 · Several shells at once</h2>
+  <div class="fw">
+    <div class="frame" role="img" aria-label="Console with four tabs: the first is active and holds an nvim buffer of a UART driver with line numbers and a vim statusline, tabs two and three are hidden shells with live sockets, the fourth has ended and shows a hollow ring, and the session header reads Connected for the local shell.">
+
+                <div class="app">
+                  <div class="strip">
+                    <div class="tablist" role="tablist" aria-label="Open tabs">
+                      <div class="tab is-active" aria-selected="true"><i class="tab__mark"></i><span class="tab__label">src/drivers/uart.c</span><span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></span></div>
+                      <div class="tab"><i class="tab__mark"></i><span class="tab__label">shaun@devbox: ~</span><span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></span></div>
+                      <div class="tab"><i class="tab__mark"></i><span class="tab__label">ssh bench-01</span><span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></span></div>
+                      <div class="tab is-ended"><i class="tab__mark"></i><span class="tab__label">ssh bench-02</span><span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></span></div>
+                    </div>
+                    <a class="btn btn--secondary strip__new"><i class="plus" aria-hidden="true"></i>New tab</a>
+                    <span class="strip__spacer"></span>
+                    <span class="badge"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5" width="8" height="6" rx="1"/><path d="M4 5V3.5a2 2 0 0 1 4 0V5"/></svg>Cleartext</span>
+                  </div>
+
+                  <div class="session">
+                    <span class="status"><span class="status__dot"></span>Connected</span>
+                    <span class="session__target">Target <b>Local shell</b></span>
+                    <span class="session__spacer"></span>
+                    <span class="session__actions"><span class="btn btn--secondary">Paste</span><span class="btn btn--secondary">Copy</span></span>
+                  </div>
+
+                  <div class="term is-focus">
+                    <span class="row"><span class="dim">  1 </span><span class="a-magenta">#include</span> <span class="a-green">"uart.h"</span></span>
+                    <span class="row"><span class="dim">  2 </span><span class="a-magenta">#include</span> <span class="a-green">"board.h"</span></span>
+                    <span class="row"><span class="dim">  3 </span></span>
+                    <span class="row"><span class="dim">  4 </span><span class="a-magenta">#include</span> <span class="a-green">&lt;errno.h&gt;</span></span>
+                    <span class="row"><span class="dim">  5 </span></span>
+                    <span class="row"><span class="dim">  6 </span><span class="a-magenta">#define</span> RX_RING_LEN <span class="a-yellow">256u</span></span>
+                    <span class="row"><span class="dim">  7 </span></span>
+                    <span class="row"><span class="dim">  8 </span><span class="a-cyan">static</span> <span class="a-cyan">uint8_t</span> rx_ring[<span class="a-bblue">RX_RING_LEN</span>];</span>
+                    <span class="row"><span class="dim">  9 </span><span class="cursor"></span></span>
+                    <span class="row"><span class="dim"> 10 </span><span class="a-cyan">static</span> <span class="a-cyan">volatile</span> <span class="a-cyan">uint16_t</span> rx_head;</span>
+                    <span class="row"><span class="dim"> 11 </span><span class="a-cyan">static</span> <span class="a-cyan">volatile</span> <span class="a-cyan">uint16_t</span> rx_tail;</span>
+                    <span class="row"><span class="dim"> 12 </span></span>
+                    <span class="row"><span class="dim"> 13 </span><span class="a-cyan">int</span> uart_init(<span class="a-cyan">uint32_t</span> baud)</span>
+                    <span class="row"><span class="dim"> 14 </span>{</span>
+                    <span class="row"><span class="dim"> 15 </span>    <span class="a-cyan">uint32_t</span> brr;</span>
+                    <span class="row"><span class="dim"> 16 </span></span>
+                    <span class="row"><span class="dim"> 17 </span>    <span class="a-cyan">if</span> (baud == <span class="a-yellow">0u</span> || baud &gt; <span class="a-yellow">4000000u</span>)</span>
+                    <span class="row"><span class="dim"> 18 </span>        <span class="a-cyan">return</span> <span class="a-bblue">-EINVAL</span>;</span>
+                    <span class="row"><span class="dim"> 19 </span></span>
+                    <span class="row"><span class="dim"> 20 </span>    brr = (board_pclk() + baud / <span class="a-yellow">2u</span>) / baud;</span>
+                    <span class="row"><span class="dim"> 21 </span>    <span class="sel">USART2-&gt;BRR = (uint16_t)brr;</span></span>
+                    <span class="row"><span class="dim"> 22 </span>    USART2-&gt;CR1 = USART_CR1_TE | USART_CR1_RE | USART_CR1_RXNEIE;</span>
+                    <span class="row"><span class="dim"> 23 </span>    <span class="a-cyan">return</span> <span class="a-yellow">0</span>;</span>
+                    <span class="row"><span class="dim"> 24 </span>}</span>
+                    <span class="row"><span class="dim"> 25 </span></span>
+                    <span class="row"><span class="dim"> 26 </span><span class="a-cyan">static</span> <span class="a-cyan">void</span> rx_push(<span class="a-cyan">uint8_t</span> b)</span>
+                    <span class="row"><span class="dim"> 27 </span>{</span>
+                    <span class="row"><span class="dim"> 28 </span>    <span class="a-cyan">uint16_t</span> next = (rx_head + <span class="a-yellow">1u</span>) % <span class="a-bblue">RX_RING_LEN</span>;</span>
+                    <span class="row"><span class="dim"> 29 </span></span>
+                    <span class="row"><span class="dim"> 30 </span>    <span class="a-cyan">if</span> (next == rx_tail)</span>
+                    <span class="row"><span class="dim"> 31 </span>        <span class="a-cyan">return</span>;<span class="dim">                 /* ring full: drop the byte */</span></span>
+                    <span class="row"><span class="dim"> 32 </span></span>
+                    <span class="row"><span class="dim"> 33 </span>    rx_ring[rx_head] = b;</span>
+                    <span class="row"><span class="dim"> 34 </span>    rx_head = next;</span>
+                    <span class="row"><span class="dim"> 35 </span>}</span>
+                    <span class="row"><span class="dim"> 36 </span></span>
+                    <span class="row bg-status" style="display:flex;justify-content:space-between"><span>"src/drivers/uart.c" 41L, 1128B</span><span style="display:flex;gap:24px"><span>9,1</span><span>All</span></span></span>
+                    <span class="row">&nbsp;</span>
+                  </div>
+                </div>
+
+              </div>
+  </div>
+  <p class="cap">Four tabs, one ended; only the active tab owns the header.</p>
+</section>
+
+<section class="shot" id="s04">
+  <h2 class="lbl">04 · At the tab cap</h2>
+  <div class="fw">
+    <div class="frame" role="img" aria-label="Console at the tab cap: eight tabs fill the strip and the last ones are cut off under a fade, the second tab is active on a quiet shell, New tab is unavailable, and a toast reads Tab limit reached. Close a tab to open another.">
+
+                <div class="app">
+                  <div class="strip">
+                    <div class="tablist" role="tablist" aria-label="Open tabs" style="position:relative">
+                      <div class="tab" style="flex:0 0 auto;margin-left:-56px"><i class="tab__mark"></i><span class="tab__label">vim uart.c</span><span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></span></div>
+                      <div class="tab is-active" aria-selected="true" style="flex:0 0 auto"><i class="tab__mark"></i><span class="tab__label">shaun@devbox: ~</span><span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></span></div>
+                      <div class="tab" style="flex:0 0 auto"><i class="tab__mark"></i><span class="tab__label">ssh bench-01</span><span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></span></div>
+                      <div class="tab" style="flex:0 0 auto"><i class="tab__mark"></i><span class="tab__label">ssh bench-02</span><span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></span></div>
+                      <div class="tab" style="flex:0 0 auto"><i class="tab__mark"></i><span class="tab__label">ssh bench-03</span><span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></span></div>
+                      <div class="tab" style="flex:0 0 auto"><i class="tab__mark"></i><span class="tab__label">ssh pluto</span><span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></span></div>
+                      <div class="tab" style="flex:0 0 auto"><i class="tab__mark"></i><span class="tab__label">tail -f serial.log</span><span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></span></div>
+                      <div class="tab" style="flex:0 0 auto"><i class="tab__mark"></i><span class="tab__label">ssh raspi-4</span><span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></span></div>
+                      <span style="position:absolute;top:0;bottom:0;left:0;width:16px;pointer-events:none;background:linear-gradient(to right, var(--surface), transparent)"></span>
+                      <span style="position:absolute;top:0;bottom:0;right:0;width:16px;pointer-events:none;background:linear-gradient(to right, transparent, var(--surface))"></span>
+                    </div>
+                    <a class="btn btn--secondary strip__new is-disabled" aria-disabled="true"><i class="plus" aria-hidden="true"></i>New tab</a>
+                    <span class="strip__spacer"></span>
+                    <span class="badge"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5" width="8" height="6" rx="1"/><path d="M4 5V3.5a2 2 0 0 1 4 0V5"/></svg>Cleartext</span>
+                  </div>
+
+                  <div class="session">
+                    <span class="status"><span class="status__dot"></span>Connected</span>
+                    <span class="session__target">Target <b>Local shell</b></span>
+                    <span class="session__spacer"></span>
+                    <span class="session__actions"><span class="btn btn--secondary">Paste</span><span class="btn btn--secondary is-disabled">Copy</span></span>
+                  </div>
+
+                  <div class="term">
+                    <span class="row"><span class="dim">Last login: Thu Nov 27 08:12:44 2026 from 192.168.1.20</span></span>
+                    <span class="row"><span class="a-green">shaun@devbox</span>:<span class="a-bblue">~</span>$ git log --oneline -3</span>
+                    <span class="row"><span class="a-yellow">a3f9c21</span> uart: drop stale RX byte on framing error</span>
+                    <span class="row"><span class="a-yellow">7c1e0d4</span> boards: add bench-01 pinctrl</span>
+                    <span class="row"><span class="a-yellow">e82b6af</span> proto: raise frame length to 64</span>
+                    <span class="row"><span class="a-green">shaun@devbox</span>:<span class="a-bblue">~</span>$ tmux ls</span>
+                    <span class="row">main: 3 windows (created Thu Nov 27 08:13:02 2026)</span>
+                    <span class="row"><span class="a-green">shaun@devbox</span>:<span class="a-bblue">~</span>$ <span class="cursor"></span></span>
+                  </div>
+
+                  <span class="toast">Tab limit reached. Close a tab to open another.</span>
+                </div>
+
+              </div>
+  </div>
+  <p class="cap">New tab is unavailable, and the toast says why.</p>
+</section>
+
+<section class="shot" id="s05">
+  <h2 class="lbl">05 · Connection lost</h2>
+  <div class="fw">
+    <div class="frame" role="img" aria-label="Console with one ended tab after a lost connection: the header reads Closed, the terminal keeps build output cut off mid-line, and the end bar reads Connection lost. with Reconnect focused.">
+      <div class="app">
+        <div class="strip">
+          <div class="tablist" role="tablist" aria-label="Open tabs">
+            <div class="tab is-active is-ended" aria-selected="true"><i class="tab__mark"></i><span class="tab__label">shaun@devbox: ~</span><span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></span></div>
+          </div>
+          <a class="btn btn--secondary strip__new"><i class="plus" aria-hidden="true"></i>New tab</a>
+          <span class="strip__spacer"></span>
+          <span class="badge"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5" width="8" height="6" rx="1"/><path d="M4 5V3.5a2 2 0 0 1 4 0V5"/></svg>Cleartext</span>
+        </div>
+        <div class="session">
+          <span class="status status--closed"><span class="status__dot"></span>Closed</span>
+          <span class="session__target">Target <b>Local shell</b></span>
+          <span class="session__spacer"></span>
+          <span class="session__actions"><span class="btn btn--secondary is-disabled">Paste</span><span class="btn btn--secondary is-disabled">Copy</span></span>
+        </div>
+        <div class="term">
+          <span class="row"><span class="a-green">shaun@devbox</span>:<span class="a-bblue">~/bench/fw</span>$ git pull --ff-only</span>
+          <span class="row">Already up to date.</span>
+          <span class="row"><span class="a-green">shaun@devbox</span>:<span class="a-bblue">~/bench/fw</span>$ make clean</span>
+          <span class="row">rm -rf build</span>
+          <span class="row"><span class="a-green">shaun@devbox</span>:<span class="a-bblue">~/bench/fw</span>$ make -j4</span>
+          <span class="row">  CC      src/main.o</span>
+          <span class="row">  CC      src/uart.o</span>
+          <span class="row">  CC      src/drivers/spi.o</span>
+          <span class="row">  CC      src/drivers/gpio.o</span>
+          <span class="row">  CC      src/drivers/dma.o</span>
+          <span class="row">  CC      src/net/proto.o</span>
+          <span class="row">  AR      build/libdrivers.a</span>
+          <span class="row">src/uart.c: In function 'uart_init':</span>
+          <span class="row">src/uart.c:118:26: <span class="bold a-magenta">warning:</span> conversion from 'uint32_t' to 'uint16_t' may change value [-Wconversion]</span>
+          <span class="row">  118 |     USART2-&gt;BRR = (pclk + baud / 2) / ba<span class="cursor"></span></span>
+        </div>
+        <div class="endbar">
+          <div class="endbar__text">
+            <span class="endbar__title">Connection lost.</span>
+            <span class="endbar__detail">Reconnect starts a new shell and clears this screen.</span>
+          </div>
+          <span class="btn btn--primary is-focus">Reconnect</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="cap">The socket dies mid-build; the buffer keeps the break, byte for byte.</p>
+</section>
+
+<section class="shot" id="s06">
+  <h2 class="lbl">06 · Reconnect starts a new shell</h2>
+  <div class="fw">
+    <div class="frame" role="img" aria-label="Console after a lost connection: four tabs with the third active and marked busy, the session header reads Reconnecting for ssh bench-01 with both actions disabled, the terminal is cleared, and a panel reads Starting a new shell with the sentence that the previous session is not restored and a Cancel button.">
+      <div class="app">
+        <div class="strip">
+          <div class="tablist" role="tablist" aria-label="Open tabs">
+            <div class="tab"><i class="tab__mark"></i><span class="tab__label">vim uart.c</span><span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></span></div>
+            <div class="tab"><i class="tab__mark"></i><span class="tab__label">shaun@devbox</span><span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></span></div>
+            <div class="tab is-active is-busy" aria-selected="true"><i class="tab__mark"></i><span class="tab__label">ssh bench-01</span><span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></span></div>
+            <div class="tab"><i class="tab__mark"></i><span class="tab__label">ssh bench-02</span><span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></span></div>
+          </div>
+          <a class="btn btn--secondary strip__new"><i class="plus" aria-hidden="true"></i>New tab</a>
+          <span class="strip__spacer"></span>
+          <span class="badge"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5" width="8" height="6" rx="1"/><path d="M4 5V3.5a2 2 0 0 1 4 0V5"/></svg>Cleartext</span>
+        </div>
+
+        <div class="session">
+          <span class="status status--reconnecting"><span class="status__dot"></span>Reconnecting&#8230;</span>
+          <span class="session__target">Target <b>ssh bench-01</b></span>
+          <span class="session__spacer"></span>
+          <span class="session__actions"><span class="btn btn--secondary is-disabled">Paste</span><span class="btn btn--secondary is-disabled">Copy</span></span>
+        </div>
+
+        <div class="term"></div>
+
+        <div class="scrim">
+          <div class="panel">
+            <h2 class="panel__title">Starting a new shell&#8230;</h2>
+            <p class="panel__body">The previous session is not restored.</p>
+            <div class="panel__actions"><span class="btn btn--secondary">Cancel</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="cap">The terminal is cleared; the panel names the new session.</p>
+</section>
+
+<section class="shot" id="s07">
+  <h2 class="lbl">07 · The server is full</h2>
+  <div class="fw">
+    <div class="frame" role="img" aria-label="Console after the server refused a new tab for capacity: the tab is kept with a failed dot, the header reads Failed, and a panel over the empty terminal reads Session limit reached with a Try again button.">
+
+              <div class="app">
+                <div class="strip">
+                  <div class="tablist" role="tablist" aria-label="Open tabs">
+                    <div class="tab is-active is-failed" aria-selected="true"><i class="tab__mark"></i><span class="tab__label">ssh bench-01</span><span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></span></div>
+                  </div>
+                  <a class="btn btn--secondary strip__new"><i class="plus" aria-hidden="true"></i>New tab</a>
+                  <span class="strip__spacer"></span>
+                  <span class="badge"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5" width="8" height="6" rx="1"/><path d="M4 5V3.5a2 2 0 0 1 4 0V5"/></svg>Cleartext</span>
+                </div>
+
+                <div class="session">
+                  <span class="status status--failed"><span class="status__dot"></span>Failed</span>
+                  <span class="session__target">Target <b>ssh bench-01</b></span>
+                  <span class="session__spacer"></span>
+                  <span class="session__actions"><span class="btn btn--secondary is-disabled">Paste</span><span class="btn btn--secondary is-disabled">Copy</span></span>
+                </div>
+
+                <div class="term"></div>
+
+                <div class="scrim">
+                  <div class="panel">
+                    <h2 class="panel__title">Session limit reached</h2>
+                    <p class="panel__body">The server is already running the maximum number of shells. Close a tab, then try again.</p>
+                    <div class="panel__actions"><span class="btn btn--primary">Try again</span></div>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+  </div>
+  <p class="cap">The tab stays, marked failed, so a retry has a home.</p>
+</section>
+
+<section class="shot" id="s08">
+  <h2 class="lbl">08 · No shells open</h2>
+  <div class="fw">
+    <div class="frame" role="img" aria-label="Console with no tabs: the 40 px strip holds a New tab button and the cleartext badge, the session row is absent, and a centred panel reads No open tabs with the sentence Open a tab to start a shell on a target. above a focused primary New tab button.">
+                <div class="app">
+                  <div class="strip">
+                    <a class="btn btn--secondary strip__new"><i class="plus" aria-hidden="true"></i>New tab</a>
+                    <span class="strip__spacer"></span>
+                    <span class="badge"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5" width="8" height="6" rx="1"/><path d="M4 5V3.5a2 2 0 0 1 4 0V5"/></svg>Cleartext</span>
+                  </div>
+                  <div class="empty">
+                    <div class="panel">
+                      <h2 class="panel__title">No open tabs</h2>
+                      <p class="panel__body">Open a tab to start a shell on a target.</p>
+                      <div class="panel__actions"><a class="btn btn--primary is-focus">New tab</a></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+  </div>
+  <p class="cap">One panel, one button, and no session header.</p>
+</section>
+
+<section class="shot" id="s09">
+  <h2 class="lbl">09 · New tab and paste</h2>
+  <div class="pair">
+    <div class="fw fw--pair">
+    <div class="frame" role="img" aria-label="The New tab dialog over a dimmed console: a 420 px dialog holds the title New tab, a sentence that the target is fixed for the life of the tab, a Target label with a select reading ssh bench-01, and Cancel focused beside Open tab.">
+
+                <div class="app">
+                  <div class="strip">
+                    <div class="tablist" role="tablist" aria-label="Open tabs">
+                      <div class="tab"><i class="tab__mark"></i><span class="tab__label">vim uart.c</span><span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></span></div>
+                      <div class="tab is-active" aria-selected="true"><i class="tab__mark"></i><span class="tab__label">shaun@devbox: ~</span><span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></span></div>
+                      <div class="tab"><i class="tab__mark"></i><span class="tab__label">ssh bench-01</span><span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></span></div>
+                    </div>
+                    <a class="btn btn--secondary strip__new"><i class="plus" aria-hidden="true"></i>New tab</a>
+                    <span class="strip__spacer"></span>
+                    <span class="badge"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5" width="8" height="6" rx="1"/><path d="M4 5V3.5a2 2 0 0 1 4 0V5"/></svg>Cleartext</span>
+                  </div>
+
+                  <div class="session">
+                    <span class="status"><span class="status__dot"></span>Connected</span>
+                    <span class="session__target">Target <b>Local shell</b></span>
+                    <span class="session__spacer"></span>
+                    <span class="session__actions"><span class="btn btn--secondary">Paste</span><span class="btn btn--secondary is-disabled">Copy</span></span>
+                  </div>
+
+                  <div class="term">
+                    <span class="row"><span class="a-green">shaun@devbox</span>:<span class="a-bblue">~</span>$ ls boards</span>
+                    <span class="row">bench-01  bench-02  bench-03  nucleo-f411</span>
+                    <span class="row"><span class="a-green">shaun@devbox</span>:<span class="a-bblue">~</span>$ git log --oneline -3</span>
+                    <span class="row"><span class="a-yellow">a3f9c21</span> uart: drop stale RX byte on framing error</span>
+                    <span class="row"><span class="a-yellow">7c1e0d4</span> boards: add bench-01 pinctrl</span>
+                    <span class="row"><span class="a-yellow">e82b6af</span> proto: raise frame length to 64</span>
+                    <span class="row"><span class="a-green">shaun@devbox</span>:<span class="a-bblue">~</span>$ <span class="cursor"></span></span>
+                  </div>
+
+                  <div class="scrim scrim--full">
+                    <div class="dialog">
+                      <h3>New tab</h3>
+                      <p>The target is fixed for the life of the tab. Open another tab to use a different one.</p>
+                      <div class="dialog__field">
+                        <label class="flabel" style="color:var(--text-muted)">Target</label>
+                        <div class="select">ssh bench-01</div>
+                      </div>
+                      <div class="dialog__actions">
+                        <span class="btn btn--secondary is-focus">Cancel</span>
+                        <span class="btn btn--primary">Open tab</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+    </div>
+    <div class="fw fw--pair">
+    <div class="frame" role="img" aria-label="The Paste dialog over a dimmed console: a 420 px dialog holds the title Paste, a Text to paste label over a focused 120 px mono text area with three lines of U-Boot commands, the hint that the terminal receives the text as if typed, and Cancel beside Send to terminal.">
+
+                <div class="app">
+                  <div class="strip">
+                    <div class="tablist" role="tablist" aria-label="Open tabs">
+                      <div class="tab"><i class="tab__mark"></i><span class="tab__label">vim uart.c</span><span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></span></div>
+                      <div class="tab is-active" aria-selected="true"><i class="tab__mark"></i><span class="tab__label">picocom ttyUSB0</span><span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></span></div>
+                    </div>
+                    <a class="btn btn--secondary strip__new"><i class="plus" aria-hidden="true"></i>New tab</a>
+                    <span class="strip__spacer"></span>
+                    <span class="badge"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5" width="8" height="6" rx="1"/><path d="M4 5V3.5a2 2 0 0 1 4 0V5"/></svg>Cleartext</span>
+                  </div>
+
+                  <div class="session">
+                    <span class="status"><span class="status__dot"></span>Connected</span>
+                    <span class="session__target">Target <b>Local shell</b></span>
+                    <span class="session__spacer"></span>
+                    <span class="session__actions"><span class="btn btn--secondary">Paste</span><span class="btn btn--secondary is-disabled">Copy</span></span>
+                  </div>
+
+                  <div class="term">
+                    <span class="row"><span class="a-green">shaun@devbox</span>:<span class="a-bblue">~</span>$ picocom -b 115200 /dev/ttyUSB0</span>
+                    <span class="row">picocom v3.1</span>
+                    <span class="row">port is        : /dev/ttyUSB0</span>
+                    <span class="row">flowcontrol    : none</span>
+                    <span class="row">baudrate is    : 115200</span>
+                    <span class="row">terminal ready</span>
+                    <span class="row"><span class="cursor"></span></span>
+                  </div>
+
+                  <div class="scrim scrim--full">
+                    <div class="dialog">
+                      <h3>Paste</h3>
+                      <div class="dialog__field" style="margin-top:var(--space-4)">
+                        <label class="flabel">Text to paste</label>
+                        <div style="height:120px;padding:8px 12px;background:var(--surface-2);border:1px solid var(--border-control);border-radius:var(--radius-md);font:400 14px/1.45 var(--font-mono);color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere;overflow:hidden;outline:2px solid var(--focus);outline-offset:2px">setenv bootargs console=ttyS0,115200 root=/dev/mmcblk0p2 rw&#10;saveenv&#10;boot<span style="display:inline-block;width:8px;height:16px;vertical-align:-3px;background:var(--term-cursor)"></span></div>
+                        <p class="hint" style="margin:8px 0 0;color:var(--text-muted)">The terminal receives this text as if you typed it.</p>
+                      </div>
+                      <div class="dialog__actions">
+                        <span class="btn btn--secondary">Cancel</span>
+                        <span class="btn btn--primary">Send to terminal</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+    </div>
+  </div>
+  <p class="cap">Two dialogs over the console: New tab, then Paste.</p>
+</section>
+
+<section class="shot" id="s10">
+  <h2 class="lbl">10 · Laptop width, 900 px</h2>
+  <div class="fw fw--900">
+    <div class="frame frame--900" role="img"
+                   aria-label="The console at 900 by 800 during a live session: five tabs with the second one active, a session header reading Connected for the local shell, and a build log of about 103 columns ending at a shell prompt.">
+                <div class="app">
+
+                  <!-- Row 1 · tab strip, page-level -->
+                  <div class="strip">
+                    <div class="scroller">
+                      <div class="tablist">
+                        <div class="tab">
+                          <span class="tab__label" title="vim uart.c">vim uart.c</span>
+                          <span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.2 2.2 7.8 7.8M7.8 2.2 2.2 7.8"/></svg></span>
+                        </div>
+                        <div class="tab is-active">
+                          <span class="tab__label" title="shaun@devbox: ~/webterminal">shaun@devbox: ~/webterminal</span>
+                          <span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.2 2.2 7.8 7.8M7.8 2.2 2.2 7.8"/></svg></span>
+                        </div>
+                        <div class="tab">
+                          <span class="tab__label" title="ssh bench-01">ssh bench-01</span>
+                          <span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.2 2.2 7.8 7.8M7.8 2.2 2.2 7.8"/></svg></span>
+                        </div>
+                        <div class="tab">
+                          <span class="tab__label" title="ssh bench-02">ssh bench-02</span>
+                          <span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.2 2.2 7.8 7.8M7.8 2.2 2.2 7.8"/></svg></span>
+                        </div>
+                        <div class="tab">
+                          <span class="tab__label" title="ssh bench-03">ssh bench-03</span>
+                          <span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.2 2.2 7.8 7.8M7.8 2.2 2.2 7.8"/></svg></span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="btn btn--secondary strip__new">
+                      <span class="plus"></span>New tab
+                    </div>
+                    <div class="strip__spacer"></div>
+                    <div class="badge">
+                      <svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2.5" y="5.4" width="7" height="5.6" rx="1"/><path d="M4.2 5.4V3.9a1.9 1.9 0 0 1 3.7-.5"/></svg>
+                      Cleartext
+                    </div>
+                  </div>
+
+                  <!-- Row 2 · session header, belongs to the active tab -->
+                  <div class="session">
+                    <span class="status"><span class="status__dot"></span>Connected</span>
+                    <span class="session__target">Target&nbsp; <b>Local shell</b></span>
+                    <span class="session__spacer"></span>
+                    <span class="session__actions">
+                      <span class="btn btn--secondary">Paste</span>
+                      <span class="btn btn--secondary is-disabled">Copy</span>
+                    </span>
+                  </div>
+
+                  <!-- Row 3 · terminal, 12 / 16 / 16 padding, 14 px / 1.3 -->
+                  <div class="term">
+                    <span class="row"><span class="a-green">shaun@devbox</span>:<span class="a-blue">~/webterminal</span>$ make -j8</span>
+                    <span class="row">[ 10%] Building C object CMakeFiles/fw.dir/src/drivers/gpio.c.o</span>
+                    <span class="row">arm-none-eabi-gcc -mcpu=cortex-m4 -O2 -g -Wall -std=c11 -c src/drivers/gpio.c</span>
+                    <span class="row">[ 20%] Building C object CMakeFiles/fw.dir/src/drivers/uart.c.o</span>
+                    <span class="row">[ 30%] Building C object CMakeFiles/fw.dir/src/drivers/spi.c.o</span>
+                    <span class="row">src/drivers/uart.c: In function &#39;uart_rx_start&#39;:</span>
+                    <span class="row"><span class="a-yellow">src/drivers/uart.c:142:23: warning: unused variable &#39;err&#39;</span></span>
+                    <span class="row">  142 |     int err = spi_write(dev, buf, len);</span>
+                    <span class="row">      |         ^~~</span>
+                    <span class="row">[ 40%] Building C object CMakeFiles/fw.dir/src/drivers/dma.c.o</span>
+                    <span class="row">[ 50%] Building C object CMakeFiles/fw.dir/src/drivers/ring.c.o</span>
+                    <span class="row">[ 60%] Building C object CMakeFiles/fw.dir/src/app/main.c.o</span>
+                    <span class="row">[ 70%] Linking C executable build/firmware.elf</span>
+                    <span class="row"><span class="a-green">[100%] Built target fw</span></span>
+                    <span class="row"> </span>
+                    <span class="row">$ arm-none-eabi-size build/firmware.elf</span>
+                    <span class="row">   text    data     bss     dec     hex  filename</span>
+                    <span class="row">  18432     520    2144   21096    5268  build/firmware.elf</span>
+                    <span class="row"> </span>
+                    <span class="row">$ make flash</span>
+                    <span class="row"><span class="dim">Open On-Chip Debugger 0.12.0</span></span>
+                    <span class="row"><span class="dim">Licensed under GNU GPL v2</span></span>
+                    <span class="row"><span class="dim">Info : Listening on port 6666 for tcl connections</span></span>
+                    <span class="row"><span class="dim">Info : Listening on port 4444 for telnet connections</span></span>
+                    <span class="row"><span class="dim">Info : clock speed 4000 kHz</span></span>
+                    <span class="row"><span class="dim">Info : SWD DPIDR 0x2ba01477</span></span>
+                    <span class="row"><span class="dim">Info : [stm32f4x.cpu] Cortex-M4 r0p1 processor detected</span></span>
+                    <span class="row"><span class="dim">Info : [stm32f4x.cpu] target has 6 breakpoints, 4 watchpoints</span></span>
+                    <span class="row"><span class="dim">Info : starting gdb server for stm32f4x.cpu on 3333</span></span>
+                    <span class="row"><span class="dim">Info : Unable to match requested speed 4000 kHz, using 2000 kHz</span></span>
+                    <span class="row"><span class="a-cyan"><b>** Programming Started **</b></span></span>
+                    <span class="row"><span class="dim">Info : device id = 0x10076413</span></span>
+                    <span class="row"><span class="dim">Info : flash size = 1024 KiB</span></span>
+                    <span class="row"><span class="a-cyan"><b>** Programming Finished **</b></span></span>
+                    <span class="row"><span class="a-green"><b>** Verified OK **</b></span></span>
+                    <span class="row">shutdown command invoked</span>
+                    <span class="row"><span class="a-green">shaun@devbox</span>:<span class="a-blue">~/webterminal</span>$ <span class="cursor"></span></span>
+                  </div>
+
+                </div>
+              </div>
+  </div>
+  <p class="cap">Both rows stay one line; the tab strip is the only scroller.</p>
+</section>
+
+</main>
+
+</body>
+</html>

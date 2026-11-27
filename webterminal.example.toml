@@ -1,0 +1,71 @@
+# Web terminal configuration template.
+#
+# `./start.sh` copies this file to webterminal.toml on the first run and fills
+# in the password hash, the signing key, the host names, the client networks
+# and the absolute path of each target program on this machine. For the
+# systemd unit, copy it to /etc/webterminal/webterminal.toml and edit it there.
+# Every key below is required: an unknown or missing key fails startup, it is
+# never a warning. Contract: docs/contracts/schemas.md.
+
+[server]
+# Listen address passed to gunicorn; an IPv4 or IPv6 literal, never a name.
+bind = "0.0.0.0"
+# Listen port, 1-65535; also the port every allowed_hosts entry must carry.
+port = 8080
+# Gunicorn --threads; must satisfy max_sessions + 8 <= threads.
+threads = 16
+
+# Host header values accepted, lowercase, no scheme or path. The port is part of
+# the value: "192.168.1.20" does not match a request addressed to
+# "192.168.1.20:8080". Replace the placeholder with the address you type.
+allowed_hosts = ["192.168.1.20:8080"]
+
+# Concurrent live terminals across every page and browser window.
+max_sessions = 8
+# Seconds with no client input and no PTY output before the session closes; 0 disables.
+idle_timeout_s = 0
+# Seconds without completed ws.send progress before the session is aborted; 5 or more.
+send_stall_timeout_s = 20
+
+# TLS certificate path; empty serves plain HTTP. Set the key too, or startup fails.
+certfile = ""
+# TLS private key path; set it if and only if certfile is set.
+keyfile = ""
+
+[auth]
+# Werkzeug hash from ./start.sh passwd; must start with scrypt: or pbkdf2:.
+password_hash = ""
+# Cookie signing key of 32 or more bytes from ./start.sh secret; leave empty if using the file.
+secret_key = ""
+# Or a file holding the key on its first line, mode 600 and not group/world writable.
+secret_key_file = ""
+# Cookie lifetime in hours from issue, 1-720; absolute, not sliding.
+session_hours = 12
+
+[allow]
+# Client networks in CIDR with host bits clear; empty is invalid and /0 is rejected.
+# The first-run bootstrap keeps what is written here and appends loopback and
+# this machine's /24 when they are missing.
+clients = ["127.0.0.0/8", "::1/128", "10.31.0.0/16"]
+
+# Target ids double as URL path segments: lowercase letters, digits, _ and -.
+[[target]]
+id = "local"
+# Shown in the target list and the page title, 1-64 characters, inserted as text.
+label = "Local shell"
+# Executed without a shell; argv[0] must be an absolute, executable path that
+# exists on the service host (NixOS has no /bin/bash; use the store path).
+argv = ["/bin/bash", "-l"]
+# Working directory; empty inherits the service's. Uncomment to pin one.
+# cwd = "/home/shaun"
+
+[[target]]
+id = "devbox"
+# Shown in the target list and the page title, 1-64 characters, inserted as text.
+label = "ssh devbox"
+# -t forces a PTY on the remote end, which is what makes prompts work.
+argv = ["/usr/bin/ssh", "-t", "devbox"]
+# Working directory; empty inherits the service's, which is the service user's home.
+# cwd = "/home/shaun"
+# Extra environment for the child; TERM defaults to xterm-256color when absent.
+# env = { SSH_AUTH_SOCK = "/run/user/1000/ssh-agent.socket" }

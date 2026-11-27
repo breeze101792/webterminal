@@ -1,0 +1,9 @@
+.venv*
+__pycache__
+*.pyc
+webterminal.toml
+cert.pem
+key.pem
+.pytest_cache
+*.egg-info
+build/

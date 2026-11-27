@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "webterminal"
+version = "0.1.0"
+description = "Browser terminal for a small allowlisted set of local and ssh targets"
+requires-python = ">=3.11"
+# Exact pins: these are the versions the suite was verified against. Bump one
+# deliberately, run the suite, and update docs/operations/repos.md with it.
+dependencies = [
+    "flask==3.1.3",
+    # The handshake ordering and receive(timeout=) behaviour the design relies on.
+    "flask-sock==0.7.0",
+    "simple-websocket==1.1.0",
+    "gunicorn==23.0.0",
+    "werkzeug==3.1.9",
+]
+
+# Test-only. `websockets` is never imported by the app; the integration harness
+# needs the HTTP status of a refused upgrade, which a browser hides.
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "websockets>=13",
+]
+
+[project.scripts]
+webterminal = "webterminal.app:cli"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+# Vendored xterm assets and the templates ship inside the wheel; the server
+# reads them from disk per request.
+[tool.setuptools.package-data]
+webterminal = ["static/**/*", "templates/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

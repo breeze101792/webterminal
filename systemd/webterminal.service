@@ -1,0 +1,37 @@
+[Unit]
+Description=Web terminal
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# The user who owns ~/.ssh and wants the local shell, never root (RISK-0006).
+User=shaun
+Group=shaun
+WorkingDirectory=/opt/webterminal
+Environment=WEBTERMINAL_CONFIG=/etc/webterminal/webterminal.toml
+# Adjust the path to the checkout or the installed package on this host.
+ExecStart=/opt/webterminal/start.sh run
+Restart=on-failure
+RestartSec=2
+
+# Sessions are sessions in their own right; the worker's SIGTERM handler
+# closes them. KillMode=control-group is a second net, not the mechanism.
+KillMode=control-group
+# Larger than gunicorn --graceful-timeout 15, so systemd does not SIGKILL early.
+TimeoutStopSec=20
+# 1 main + 16 pool + 3 x 8 sessions = 41 threads; a make -j16 in one shell fits.
+TasksMax=128
+# A runaway shell must not take the host down; a cat of a huge file is flow-controlled.
+MemoryMax=2G
+
+NoNewPrivileges=yes
+
+# Deliberately not set, because each one breaks the product:
+#   ProtectHome=yes        hides ~/.ssh, so every ssh target fails.
+#   ProtectSystem=strict   makes most of the filesystem read-only; a shell cannot work.
+#   PrivateDevices=yes     hides /dev/pts, so no PTY can be allocated.
+# PrivateTmp is also left off: target shells expect the same /tmp as the host.
+
+[Install]
+WantedBy=multi-user.target
