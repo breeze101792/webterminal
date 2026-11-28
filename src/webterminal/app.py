@@ -56,6 +56,12 @@ def create_app(cfg: config.Config) -> Flask:
 
     app.before_request(_make_gate(cfg, state["registry"]))
     app.add_url_rule("/", endpoint="index", view_func=views.index, methods=["GET"])
+    app.add_url_rule(
+        "/settings",
+        endpoint="settings",
+        view_func=views.settings,
+        methods=["GET"],
+    )
     app.add_url_rule("/login", endpoint="login", view_func=views.login, methods=["GET", "POST"])
     app.add_url_rule(
         "/api/capacity",

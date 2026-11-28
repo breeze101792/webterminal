@@ -26,6 +26,7 @@ a REQ? Both tables are generated from `requirements/requirements.md` and
 | REQ-UI-001 login screen | static page | T-0070, T-0073 | covered (deploy-only) |
 | REQ-UI-002 console screen | static page | T-0056, T-0071, T-0073, T-0075 | covered (deploy-only) |
 | REQ-UI-003 clipboard over HTTP | static page | T-0072 | covered (deploy-only) |
+| REQ-UI-004 settings page | MOD-0005, MOD-0006, static page | T-0069, T-0100 | covered (render on host; interaction deploy-only) |
 | REQ-OPS-001 transport selection | MOD-0001, MOD-0006, start.sh | T-0005, T-0063, T-0080 | covered |
 | REQ-OPS-002 one process, sized pool | MOD-0001, start.sh | T-0004, T-0066, T-0067, T-0083 | covered |
 | REQ-OPS-003 offline assets | static page, repo | T-0082 | covered (deploy-only) |
@@ -72,6 +73,7 @@ a REQ? Both tables are generated from `requirements/requirements.md` and
 | T-0065 | REQ-OPS-004 |
 | T-0066, T-0067 | REQ-OPS-002 |
 | T-0068 | REQ-AUTH-007 |
+| T-0069 | REQ-UI-004 |
 | T-0070 | REQ-UI-001 |
 | T-0071, T-0073, T-0075 | REQ-UI-002 |
 | T-0073 | REQ-TAB-006 |
@@ -95,22 +97,24 @@ a REQ? Both tables are generated from `requirements/requirements.md` and
 | T-0097 | REQ-TAB-003, REQ-TAB-006 |
 | T-0098 | REQ-TAB-005 |
 | T-0099 | REQ-TAB-002, REQ-UI-002 |
+| T-0100 | REQ-UI-004 |
 
 ## Coverage summary
 
 | Measure | Value |
 |---|---|
-| Requirements | 30 |
-| Covered by at least one host test | 22 requirements, 126 tests |
+| Requirements | 31 |
+| Covered by at least one host test | 23 requirements, 127 tests |
 | Covered only by a deployment check | 8 (REQ-UI-001, REQ-UI-002, REQ-UI-003, REQ-OPS-003, REQ-OPS-005, REQ-TAB-004, REQ-TAB-005, REQ-TAB-006) |
 | Unverified | 1 clause: REQ-AUTH-005's `1011` close on a failed re-check (defensive duplicate of the gate, by inspection) |
-| Host tests | 126 implemented, all green (1 skipped: T-0033, no local sshd) |
-| Deployment checks | 18 checklist ids in `tests/deploy/`, run per release |
+| Host tests | 127 implemented, all green (1 skipped: T-0033, no local sshd) |
+| Deployment checks | 19 checklist ids in `tests/deploy/`, run per release |
 | Conditional | T-0033 skips when the host has no local `sshd`; REQ-TERM-005's ssh shape then rests on T-0081 (deploy). T-0034 (tmux detach) is a checklist line, not a test |
 
-The four UI requirements cannot be asserted from pytest without a browser
-automation dependency the project does not want; they are proven by the
-checklist in `cases.md` §Interface, run once per release.
+The five UI requirements cannot be fully asserted from pytest without a browser
+automation dependency the project does not want. REQ-UI-004's rendered page is
+asserted on the host (T-0069); the interactive behaviour of all five is proven by
+the checklist in `cases.md` §Interface, run once per release.
 
 ## Module → clause verification index
 

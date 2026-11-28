@@ -12,6 +12,7 @@
   var PRODUCT = "Web terminal";
   var LOGIN_PATH = "/login";
   var CONSOLE_PATH = "/";
+  var SETTINGS_PATH = "/settings";
   var CAPACITY_PATH = "/api/capacity";
   var REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
   var FONT_FAMILY = "\"Cascadia Mono\", \"SFMono-Regular\", Menlo, Consolas, " +
@@ -20,12 +21,25 @@
   var RESIZE_DEBOUNCE_MS = 100;
   var TOAST_MS = 2500;
   var TOAST_FADE_MS = 150;
+  var TOAST_GAP_PX = 16;
   var RATE_LIMIT_FALLBACK_S = 30;
   var RATE_LIMIT_TICK_MS = 1000;
   var FIT_RETRY_FRAMES = 3;
   var TAB_CLOSE_IDLE = 4000;
   var TAB_CLOSE_TARGET = 1000;
   var TAB_CLOSE_TARGET_ERROR = 4001;
+
+  var SETTINGS_KEY = "webterminal.settings.v1";
+  var SETTINGS_VERSION = 1;
+  var TERMINAL_DEFAULTS = {
+    fontSize: 14,
+    lineHeight: 1.3,
+    cursorStyle: "block",
+    cursorBlink: true,
+    scrollback: 5000
+  };
+  var SETTINGS_SAVED_COPY = "Settings saved.";
+  var SETTINGS_UNSAVED_COPY = "Settings applied for this page only.";
 
   var STATES = {
     connecting: { text: "Connecting…", statusClass: "status--connecting", tabClass: "is-busy", word: "connecting" },
@@ -69,6 +83,20 @@
 
   function cleanTitle(value) {
     return String(value).replace(CONTROL_CHARS, "").trim();
+  }
+
+  /* The dialog's <option> elements are the single list of allowed values; a
+     constant beside them is a second copy that drifts silently. */
+  function optionValues(select, numeric) {
+    var values = [];
+    if (!select) return values;
+    for (var i = 0; i < select.options.length; i += 1) {
+      var raw = select.options[i].value;
+      var value = numeric ? parseFloat(raw) : raw;
+      if (numeric && !isFinite(value)) continue;
+      values.push(value);
+    }
+    return values;
   }
 
   /* =========================================================================
@@ -311,7 +339,7 @@
     var scrollerEl = byId("wt-scroller");
     var tabListEl = byId("wt-tablist");
     var newTabBtn = byId("wt-newtab");
-    var sessionEl = byId("wt-session");
+    var statusbarEl = byId("wt-statusbar");
     var stateEl = byId("wt-state");
     var stateTextEl = byId("wt-state-text");
     var targetEl = byId("wt-target");
@@ -339,12 +367,25 @@
     var pasteCancel = byId("wt-paste-cancel");
     var pasteSendBtn = byId("wt-paste-send");
 
-    if (!window.Terminal || !window.FitAddon || !window.FitAddon.FitAddon) {
-      if (window.console && window.console.error) {
-        window.console.error("xterm.js or the fit addon did not load; the console cannot start.");
-      }
-      return;
-    }
+    var appEl = byId("wt-app");
+    var settingsBtn = byId("wt-settings");
+    var settingsPage = byId("wt-settings-page");
+    var settingsBack = byId("wt-settings-back");
+    var settingsTitle = byId("wt-settings-title");
+    var optFontSize = byId("wt-opt-fontsize");
+    var optLineHeight = byId("wt-opt-lineheight");
+    var optCursor = byId("wt-opt-cursor");
+    var optBlink = byId("wt-opt-blink");
+    var optScrollback = byId("wt-opt-scrollback");
+    var blinkHint = byId("wt-blink-hint");
+    var settingsReset = byId("wt-settings-reset");
+    var settingsSave = byId("wt-settings-save");
+    var initialView = config.initial_view === "settings" ? "settings" : "console";
+
+    var FONT_SIZES = optionValues(optFontSize, true);
+    var LINE_HEIGHTS = optionValues(optLineHeight, true);
+    var CURSOR_STYLES = optionValues(optCursor, false);
+    var SCROLLBACK_LINES = optionValues(optScrollback, true);
 
     var PASTE_HINT = "The terminal receives this text as if you typed it.";
     var PASTE_HINT_CLOSED = "The session is closed. Paste is unavailable.";
@@ -363,14 +404,26 @@
     var fitFrame = 0;
     var fitTimer = 0;
     var pasteTab = null;
+    var view = initialView;
+    var leavingSettings = false;
+    var pendingSettingsToast = null;
+    var needConsoleStart = initialView === "settings";
+    var terminalReady = Boolean(window.Terminal && window.FitAddon && window.FitAddon.FitAddon);
     var motionQuery = window.matchMedia(REDUCED_MOTION_QUERY);
     var encoder = new TextEncoder();
     var theme = readTheme();
+    var settings = loadSettings();
 
     /* ---- small helpers ---- */
 
     function activeTab() {
       return active;
+    }
+
+    /* The bar is always on screen. With no tab open only Settings stays in it,
+       so the settings entry point never disappears with the last tab. */
+    function setBarEmpty(empty) {
+      if (statusbarEl) statusbarEl.classList.toggle("is-empty", empty);
     }
 
     function findTarget(id) {
@@ -415,6 +468,223 @@
         brightCyan: value("--ansi-bright-cyan"),
         brightWhite: value("--ansi-bright-white")
       };
+    }
+
+    /* ---- settings ---- */
+
+    function defaultSettings() {
+      return {
+        fontSize: TERMINAL_DEFAULTS.fontSize,
+        lineHeight: TERMINAL_DEFAULTS.lineHeight,
+        cursorStyle: TERMINAL_DEFAULTS.cursorStyle,
+        cursorBlink: TERMINAL_DEFAULTS.cursorBlink,
+        scrollback: TERMINAL_DEFAULTS.scrollback
+      };
+    }
+
+    function numberInList(value, list, fallback) {
+      var number = typeof value === "number" ? value : parseFloat(value);
+      if (!isFinite(number)) return fallback;
+      for (var i = 0; i < list.length; i += 1) {
+        if (list[i] === number) return number;
+      }
+      return fallback;
+    }
+
+    function sanitizeSettings(raw) {
+      var clean = defaultSettings();
+      if (!raw || typeof raw !== "object" || raw.v !== SETTINGS_VERSION) return clean;
+      clean.fontSize = numberInList(raw.fontSize, FONT_SIZES, clean.fontSize);
+      clean.lineHeight = numberInList(raw.lineHeight, LINE_HEIGHTS, clean.lineHeight);
+      clean.cursorStyle = CURSOR_STYLES.indexOf(raw.cursorStyle) >= 0
+        ? raw.cursorStyle : clean.cursorStyle;
+      clean.cursorBlink = typeof raw.cursorBlink === "boolean"
+        ? raw.cursorBlink : clean.cursorBlink;
+      clean.scrollback = numberInList(raw.scrollback, SCROLLBACK_LINES, clean.scrollback);
+      return clean;
+    }
+
+    /* Accessing window.localStorage throws when storage is blocked or partitioned,
+       so the property itself is read inside the guard, not just the parse. */
+    function storage() {
+      try {
+        return window.localStorage;
+      } catch (err) {
+        return null;
+      }
+    }
+
+    function loadSettings() {
+      var store = storage();
+      if (!store) return defaultSettings();
+      var text = null;
+      try {
+        text = store.getItem(SETTINGS_KEY);
+      } catch (err) {
+        return defaultSettings();
+      }
+      if (!text) return defaultSettings();
+      var raw = null;
+      try {
+        raw = JSON.parse(text);
+      } catch (err) {
+        return defaultSettings();
+      }
+      return sanitizeSettings(raw);
+    }
+
+    function persistSettings(values) {
+      var store = storage();
+      if (!store) return false;
+      var payload = {
+        v: SETTINGS_VERSION,
+        fontSize: values.fontSize,
+        lineHeight: values.lineHeight,
+        cursorStyle: values.cursorStyle,
+        cursorBlink: values.cursorBlink,
+        scrollback: values.scrollback
+      };
+      try {
+        store.setItem(SETTINGS_KEY, JSON.stringify(payload));
+        return true;
+      } catch (err) {
+        return false;
+      }
+    }
+
+    /* The stored choice stays put; the motion preference overrides it. Every
+       place that writes cursorBlink goes through this one rule. */
+    function blinkOption() {
+      return settings.cursorBlink && !motionQuery.matches;
+    }
+
+    function terminalOptions() {
+      return {
+        fontSize: settings.fontSize,
+        lineHeight: settings.lineHeight,
+        cursorStyle: settings.cursorStyle,
+        cursorBlink: blinkOption(),
+        scrollback: settings.scrollback
+      };
+    }
+
+    /* Font, line height, cursor and blink reach every open tab. Scrollback does
+       not: xterm trims the buffer when it shrinks, and that buffer is the tab's
+       only record of output. */
+    function applyOpenTabs() {
+      tabs.forEach(function (tab) {
+        tab.term.options.fontSize = settings.fontSize;
+        tab.term.options.lineHeight = settings.lineHeight;
+        tab.term.options.cursorStyle = settings.cursorStyle;
+        tab.term.options.cursorBlink = blinkOption();
+      });
+    }
+
+    function syncBlinkControl() {
+      var reduce = motionQuery.matches;
+      if (optBlink) optBlink.disabled = reduce;
+      if (blinkHint) blinkHint.hidden = !reduce;
+    }
+
+    function fillSettingsForm() {
+      optFontSize.value = String(settings.fontSize);
+      optLineHeight.value = String(settings.lineHeight);
+      optCursor.value = settings.cursorStyle;
+      optBlink.value = settings.cursorBlink ? "on" : "off";
+      optScrollback.value = String(settings.scrollback);
+      syncBlinkControl();
+    }
+
+    function resetSettingsForm() {
+      optFontSize.value = String(TERMINAL_DEFAULTS.fontSize);
+      optLineHeight.value = String(TERMINAL_DEFAULTS.lineHeight);
+      optCursor.value = TERMINAL_DEFAULTS.cursorStyle;
+      optBlink.value = TERMINAL_DEFAULTS.cursorBlink ? "on" : "off";
+      optScrollback.value = String(TERMINAL_DEFAULTS.scrollback);
+    }
+
+    function readSettingsForm() {
+      var next = defaultSettings();
+      next.fontSize = numberInList(parseFloat(optFontSize.value), FONT_SIZES, next.fontSize);
+      next.lineHeight = numberInList(parseFloat(optLineHeight.value), LINE_HEIGHTS, next.lineHeight);
+      next.cursorStyle = CURSOR_STYLES.indexOf(optCursor.value) >= 0
+        ? optCursor.value : next.cursorStyle;
+      next.cursorBlink = optBlink.value !== "off";
+      next.scrollback = numberInList(parseFloat(optScrollback.value), SCROLLBACK_LINES, next.scrollback);
+      return next;
+    }
+
+    function settingsOpen() {
+      return view === "settings";
+    }
+
+    function openSettingsPage(push) {
+      fillSettingsForm();
+      leavingSettings = false;
+      view = "settings";
+      if (settingsPage) settingsPage.hidden = false;
+      if (appEl) appEl.inert = true;
+      if (push) {
+        try {
+          window.history.pushState({ view: "settings", from: "console" }, "", SETTINGS_PATH);
+        } catch (err) {
+          /* The URL is a convenience; the page still opens. */
+        }
+      }
+      updateDocumentTitle();
+      if (settingsTitle) settingsTitle.focus();
+    }
+
+    function closeSettingsPage() {
+      if (!settingsOpen()) return;
+      leavingSettings = false;
+      view = "console";
+      if (settingsPage) settingsPage.hidden = true;
+      if (appEl) appEl.inert = false;
+      if (settingsBtn) settingsBtn.focus();
+      updateDocumentTitle();
+
+      var message = pendingSettingsToast;
+      pendingSettingsToast = null;
+      if (message) {
+        showToast(message);
+        scheduleFit();
+      }
+      if (needConsoleStart) {
+        needConsoleStart = false;
+        startConsole();
+      }
+    }
+
+    /* One rule for Save, Back and Escape: leave a pushed entry with history,
+       and a directly loaded page without touching the browser's stack. */
+    function exitSettings() {
+      if (!settingsOpen() || leavingSettings) return;
+      var state = null;
+      try {
+        state = window.history.state;
+      } catch (err) {
+        state = null;
+      }
+      if (state && state.view === "settings" && state.from === "console") {
+        leavingSettings = true;
+        window.history.back();
+        return;
+      }
+      try {
+        window.history.replaceState({ view: "console" }, "", CONSOLE_PATH);
+      } catch (err) {
+        /* The page still closes. */
+      }
+      closeSettingsPage();
+    }
+
+    function saveSettings() {
+      settings = readSettingsForm();
+      applyOpenTabs();
+      pendingSettingsToast = persistSettings(settings)
+        ? SETTINGS_SAVED_COPY : SETTINGS_UNSAVED_COPY;
+      exitSettings();
     }
 
     /* ---- capacity ---- */
@@ -590,24 +860,19 @@
     function createTerminal() {
       var TerminalCtor = window.Terminal;
       var FitCtor = window.FitAddon.FitAddon;
-      var term = new TerminalCtor({
+      var term = new TerminalCtor(Object.assign({
         fontFamily: FONT_FAMILY,
-        fontSize: 14,
-        lineHeight: 1.3,
         fontWeight: "400",
         fontWeightBold: "700",
         letterSpacing: 0,
-        cursorStyle: "block",
         cursorInactiveStyle: "outline",
-        cursorBlink: !motionQuery.matches,
-        scrollback: 5000,
         allowProposedApi: false,
         convertEol: false,
         macOptionIsMeta: true,
         drawBoldTextInBrightColors: true,
         screenReaderMode: false,
         theme: theme
-      });
+      }, terminalOptions()));
       var fit = new FitCtor();
       term.loadAddon(fit);
       return { term: term, fit: fit };
@@ -639,13 +904,18 @@
     }
 
     function announceBackground(tab) {
-      if (!liveRegion || !tab || tab === activeTab()) return;
+      if (!liveRegion || !tab) return;
+      if (tab === activeTab() && !settingsOpen()) return;
       var label = tab.title || tab.targetLabel;
       var word = STATES[tab.state].word;
       liveRegion.textContent = word ? label + ", " + word : label;
     }
 
     function updateDocumentTitle() {
+      if (settingsOpen()) {
+        document.title = "Settings — " + PRODUCT;
+        return;
+      }
       var tab = activeTab();
       if (!tab) {
         document.title = PRODUCT;
@@ -669,27 +939,27 @@
     }
 
     function renderEndBar(tab) {
-      if (!tab || tab.state !== "closed" || !tab.endReason) {
-        endBarEl.hidden = true;
-        return;
+      var show = Boolean(tab) && tab.state === "closed" && Boolean(tab.endReason);
+      if (show) {
+        var copy = END_COPY[tab.endReason] || END_COPY.lost;
+        endTitleEl.textContent = copy.title;
+        endDetailEl.textContent = copy.detail;
       }
-      var copy = END_COPY[tab.endReason] || END_COPY.lost;
-      endTitleEl.textContent = copy.title;
-      endDetailEl.textContent = copy.detail;
-      endBarEl.hidden = false;
+      endBarEl.hidden = !show;
+      positionToast();
     }
 
     function renderActive(focusPanel) {
       var tab = activeTab();
       if (!tab) {
-        sessionEl.hidden = true;
+        setBarEmpty(true);
         termEl.hidden = true;
         endBarEl.hidden = true;
         hidePanel();
         updateDocumentTitle();
         return;
       }
-      sessionEl.hidden = false;
+      setBarEmpty(false);
       termEl.hidden = false;
       var spec = STATES[tab.state];
       stateEl.className = "status" + (spec.statusClass ? " " + spec.statusClass : "");
@@ -1069,8 +1339,9 @@
               /* the socket is closed; a failed fit changes nothing */
             }
           }
-          if (!pasteDialog.open && !newTabDialog.open) reconnectBtn.focus();
+          if (!document.querySelector("dialog[open]")) reconnectBtn.focus();
         });
+        if (settingsOpen()) announceBackground(tab);
       } else {
         announceBackground(tab);
       }
@@ -1089,8 +1360,12 @@
       tab.panelRevealAt = 0;
       updateTabChrome(tab);
 
-      if (tab === activeTab()) renderActive(true);
-      else announceBackground(tab);
+      if (tab === activeTab()) {
+        renderActive(true);
+        if (settingsOpen()) announceBackground(tab);
+      } else {
+        announceBackground(tab);
+      }
       updateNewTabState();
       syncPasteDialog();
     }
@@ -1165,7 +1440,7 @@
 
       if (tabs.length === 0) {
         active = null;
-        sessionEl.hidden = true;
+        setBarEmpty(true);
         termEl.hidden = true;
         termEl.removeAttribute("aria-labelledby");
         endBarEl.hidden = true;
@@ -1272,9 +1547,23 @@
 
     /* ---- toast, clipboard, paste ---- */
 
+    function toastOffset() {
+      /* The end bar grows when its detail wraps, so its height is measured, not
+         assumed from --endbar-min-h. */
+      var offset = TOAST_GAP_PX + (statusbarEl ? statusbarEl.offsetHeight : 0);
+      if (endBarEl && !endBarEl.hidden) offset += endBarEl.offsetHeight;
+      return offset;
+    }
+
+    function positionToast() {
+      if (!toastEl || toastEl.hidden) return;
+      toastEl.style.bottom = toastOffset() + "px";
+    }
+
     function showToast(message) {
       toastEl.textContent = message;
       toastEl.hidden = false;
+      positionToast();
       window.clearTimeout(toastTimer);
       window.clearTimeout(toastHideTimer);
       window.requestAnimationFrame(function () {
@@ -1395,6 +1684,7 @@
 
     function onGlobalKey(event) {
       if (event.defaultPrevented) return;
+      if (settingsOpen()) return;
       if (document.querySelector("dialog[open]")) return;
       if (!event.ctrlKey || !event.shiftKey || event.altKey || event.metaKey) return;
       if (event.code !== "Space") return;
@@ -1449,10 +1739,11 @@
     /* ---- motion ---- */
 
     function applyMotionPreference() {
-      var reduce = motionQuery.matches;
+      var blink = blinkOption();
       tabs.forEach(function (tab) {
-        tab.term.options.cursorBlink = !reduce;
+        tab.term.options.cursorBlink = blink;
       });
+      syncBlinkControl();
     }
 
     /* ---- device pixel ratio ---- */
@@ -1471,6 +1762,82 @@
       var dpr = window.devicePixelRatio || 1;
       dprQuery = window.matchMedia("(resolution: " + dpr + "dppx)");
       dprQuery.addEventListener("change", onDprChange);
+    }
+
+    /* ---- settings page: view and history ---- */
+
+    function onSettingsLink(event) {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+      }
+      event.preventDefault();
+      openSettingsPage(true);
+    }
+
+    function onSettingsBack(event) {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+      }
+      event.preventDefault();
+      exitSettings();
+    }
+
+    function onSettingsKeydown(event) {
+      if (!settingsOpen() || event.defaultPrevented) return;
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      exitSettings();
+    }
+
+    function onPopState() {
+      var onSettings = window.location.pathname === SETTINGS_PATH;
+      if (onSettings && !settingsOpen()) openSettingsPage(false);
+      else if (!onSettings && settingsOpen()) closeSettingsPage();
+    }
+
+    /* The server already reveals the page and inerts the console on a direct
+       /settings load. This normalises the history entry and fills the form. */
+    function initSettingsPage() {
+      var prior = null;
+      try {
+        prior = window.history.state;
+      } catch (err) {
+        prior = null;
+      }
+      try {
+        if (initialView === "settings") {
+          var state = prior && prior.from === "console" ? prior : { view: "settings" };
+          window.history.replaceState(state, "", SETTINGS_PATH);
+        } else {
+          window.history.replaceState({ view: "console" }, "", CONSOLE_PATH);
+        }
+      } catch (err) {
+        /* History is a convenience; the view still opens. */
+      }
+      if (initialView === "settings") openSettingsPage(false);
+      if (settingsBtn) settingsBtn.addEventListener("click", onSettingsLink);
+      if (settingsBack) settingsBack.addEventListener("click", onSettingsBack);
+      if (settingsReset) settingsReset.addEventListener("click", resetSettingsForm);
+      if (settingsSave) settingsSave.addEventListener("click", saveSettings);
+      document.addEventListener("keydown", onSettingsKeydown);
+      window.addEventListener("popstate", onPopState);
+    }
+
+    function startConsole() {
+      if (!terminalReady) return;
+      probeCapacity();
+      if (targets.length) {
+        openTab(findTarget(lastOpenedTarget) || targets[0]);
+        return;
+      }
+      active = null;
+      setBarEmpty(true);
+      termEl.hidden = true;
+      endBarEl.hidden = true;
+      emptyEl.hidden = false;
+      updateDocumentTitle();
+      updateNewTabState();
+      emptyNewBtn.focus();
     }
 
     /* ---- wiring ---- */
@@ -1512,6 +1879,7 @@
     document.addEventListener("keydown", onGlobalKey, true);
     window.addEventListener("resize", scheduleFit);
     window.addEventListener("resize", updateScrollFade);
+    window.addEventListener("resize", positionToast);
 
     if (window.ResizeObserver) {
       var termObserver = new ResizeObserver(function () {
@@ -1531,21 +1899,19 @@
       : (targets.length ? targets[0].id : null);
     updateNewTabState();
     updateScrollFade();
-    probeCapacity();
+    initSettingsPage();
 
-    if (targets.length) {
-      openTab(findTarget(lastOpenedTarget) || targets[0]);
-    } else {
-      active = null;
-      sessionEl.hidden = true;
-      termEl.hidden = true;
-      endBarEl.hidden = true;
-      emptyEl.hidden = false;
-      updateDocumentTitle();
-      updateNewTabState();
-      emptyNewBtn.focus();
+    if (!terminalReady) {
+      if (window.console && window.console.error) {
+        window.console.error("xterm.js or the fit addon did not load; the console cannot start.");
+      }
+      /* Settings needs no terminal, so keep its link reachable and hide only
+         the session fields rather than the bar. */
+      setBarEmpty(true);
+      return;
     }
 
+    if (!settingsOpen()) startConsole();
     watchDpr();
   }
 

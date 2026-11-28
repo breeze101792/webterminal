@@ -66,6 +66,9 @@
   --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px;
   --space-12: 48px; --space-16: 64px;
 
+  /* Fixed chrome heights — guidelines §4.1 */
+  --strip-h: 40px; --bar-h: 40px; --endbar-min-h: 56px; --settings-head-h: 56px;
+
   /* Radii, borders, shadows */
   --radius-sm: 4px; --radius-md: 6px; --radius-lg: 10px;
   --border-w: 1px;
@@ -248,14 +251,17 @@ body.page-login { min-height: 100dvh; }
 body.page-console { height: 100dvh; overflow: hidden; }
 .app {
   position: relative; height: 100dvh;
-  display: grid; grid-template-rows: auto auto 1fr auto;
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  grid-template-areas: "strip" "term" "endbar" "bar";
   background: var(--bg); overflow: hidden;
 }
 
 /* ---- tab strip ---- */
 .strip {
+  grid-area: strip;
   position: relative; z-index: 10;
-  height: 40px; display: flex; align-items: stretch; gap: 8px;
+  height: var(--strip-h); display: flex; align-items: stretch; gap: 8px;
   padding: 0 20px; background: var(--surface);
   border-bottom: 1px solid var(--border); min-width: 0;
 }
@@ -320,13 +326,20 @@ body.page-console { height: 100dvh; overflow: hidden; }
 }
 .badge svg { width: 12px; height: 12px; stroke: var(--warning); fill: none; stroke-width: 1.5; }
 
-/* ---- per-tab session header ---- */
-.session {
+/* ---- per-tab status bar, at the screen edge ---- */
+.statusbar {
+  grid-area: bar;
   position: relative; z-index: 10;
-  height: 40px; display: flex; align-items: center; gap: 12px;
+  height: var(--bar-h); display: flex; align-items: center; gap: 12px;
   padding: 0 20px; background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  border-top: 1px solid var(--border);
+  box-shadow: var(--shadow-bar);
 }
+/* One shadow at the bottom of the page, never two. */
+.app:has(.endbar:not([hidden])) .statusbar { box-shadow: none; }
+.statusbar.is-empty .status,
+.statusbar.is-empty .statusbar__target,
+.statusbar.is-empty .statusbar__actions { display: none; }
 .status { display: inline-flex; align-items: center; gap: 8px; font: 500 13px/1 var(--font-ui); }
 .status__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
 .status--connecting .status__dot { background: var(--warning); }
@@ -334,13 +347,15 @@ body.page-console { height: 100dvh; overflow: hidden; }
 .status--closed .status__dot { background: var(--text-faint); }
 .status--failed .status__dot { background: var(--danger); }
 .status--connecting, .status--reconnecting { color: var(--text); }
-.session__target { font: 500 13px/1 var(--font-ui); color: var(--text-muted); }
-.session__target b { font-weight: 400; color: var(--text); }
-.session__spacer { margin-left: auto; }
-.session__actions { display: flex; gap: 8px; }
+.statusbar__target { font: 500 13px/1 var(--font-ui); color: var(--text-muted); }
+.statusbar__target b { font-weight: 400; color: var(--text); }
+.statusbar__spacer { margin-left: auto; }
+.statusbar__actions { display: flex; gap: 8px; }
+.statusbar__settings { display: flex; margin-left: 12px; }
 
 /* ---- terminal ---- */
 .term {
+  grid-area: term;
   position: relative; padding: 12px 16px 16px; background: var(--term-bg);
   overflow: hidden; min-height: 0;
   font: 400 14px/1.3 var(--font-mono); color: var(--term-fg);
@@ -382,9 +397,10 @@ body.page-console { height: 100dvh; overflow: hidden; }
 
 /* ---- end bar ---- */
 .endbar {
+  grid-area: endbar;
   position: relative; z-index: 10;
   display: flex; align-items: center; gap: 16px;
-  min-height: 56px; padding: 12px 20px;
+  min-height: var(--endbar-min-h); padding: 12px 20px;
   background: var(--surface); border-top: 1px solid var(--border);
   box-shadow: var(--shadow-bar);
 }
@@ -398,7 +414,8 @@ body.page-console { height: 100dvh; overflow: hidden; }
 
 /* ---- centred panel and scrim ---- */
 .scrim {
-  position: absolute; inset: 80px 0 0 0; background: var(--overlay);
+  position: absolute; inset: var(--strip-h) 0 var(--bar-h) 0;
+  background: var(--overlay);
   display: grid; place-items: center; padding: 24px;
   z-index: 20;
 }
@@ -423,7 +440,7 @@ body.page-console { height: 100dvh; overflow: hidden; }
 
 /* ---- empty state ---- */
 .empty {
-  position: absolute; inset: 40px 0 0 0;
+  position: absolute; inset: var(--strip-h) 0 var(--bar-h) 0;
   display: grid; place-items: center; padding: 24px; background: var(--bg);
   z-index: 5;
 }
@@ -441,7 +458,35 @@ body.page-console { height: 100dvh; overflow: hidden; }
 .dialog__field { margin: 0 0 20px; }
 .dialog h3 + .dialog__field { margin-top: var(--space-4); }
 .dialog__field .flabel { color: var(--text-muted); }
+.dialog__field .hint { margin: 6px 0 0; }
 .dialog__actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ---- settings page ---- */
+.settings-page {
+  position: fixed; inset: 0; z-index: 200;
+  height: 100dvh; overflow-y: auto; background: var(--bg);
+}
+.settings-page__header {
+  height: var(--settings-head-h); padding: 0 var(--space-5);
+  display: flex; align-items: center; gap: var(--space-4);
+  background: var(--surface); border-bottom: 1px solid var(--border);
+}
+.settings-page__title { margin: 0; font: 600 18px/1.3 var(--font-ui); }
+.settings-page__title:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.settings-page__body {
+  max-width: 560px; margin: 0 auto;
+  padding: var(--space-8) var(--space-5) var(--space-12);
+}
+.settings-page__lead { margin: 0 0 var(--space-6); font-size: 14px; color: var(--text-muted); }
+.settings-page__field { margin: 0 0 var(--space-4); }
+.settings-page__field .flabel { color: var(--text-muted); }
+.settings-page__field .hint { margin: 6px 0 0; }
+.settings-page__field .select { max-width: 320px; }
+.settings-page__actions {
+  display: flex; align-items: center; justify-content: flex-end;
+  gap: var(--space-2); margin-top: var(--space-6);
+}
+.settings-page__actions .btn--ghost { margin-right: auto; }
 
 .select {
   position: relative; height: 32px; display: flex; align-items: center;
@@ -456,6 +501,13 @@ body.page-console { height: 100dvh; overflow: hidden; }
 }
 .select select:focus { outline: none; }
 .select:has(select:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.select:has(select:disabled) {
+  background: var(--surface); border-color: var(--border); color: var(--text-disabled);
+  cursor: not-allowed;
+}
+.select:has(select:disabled)::after {
+  border-right-color: var(--text-disabled); border-bottom-color: var(--text-disabled);
+}
 .select::after {
   content: ""; position: absolute; right: 12px; top: 11px;
   width: 6px; height: 6px; border-right: 1.5px solid var(--text-muted);
@@ -479,7 +531,8 @@ body.page-console { height: 100dvh; overflow: hidden; }
 
 /* ---- toast ---- */
 .toast {
-  position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
+  position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: calc(var(--bar-h) + 16px);
   max-width: 420px; padding: 8px 12px; border-radius: var(--radius-md);
   background: var(--surface-3); border: 1px solid var(--border);
   box-shadow: var(--shadow-toast); font-size: 13px; color: var(--text);
@@ -487,8 +540,10 @@ body.page-console { height: 100dvh; overflow: hidden; }
   transition: opacity var(--motion-fast) var(--ease-out);
 }
 .toast.is-visible { opacity: 1; }
-/* Keep the toast above the end bar (min-height 56 px) when one is shown. */
-.app:has(.endbar:not([hidden])) .toast { bottom: calc(56px + 16px); }
+/* Fallback offset; the status bar and a wrapped end bar are measured in JS. */
+.app:has(.endbar:not([hidden])) .toast {
+  bottom: calc(var(--bar-h) + var(--endbar-min-h) + 16px);
+}
 
 /* ---- motion ---- */
 @keyframes wt-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
@@ -513,6 +568,6 @@ body.page-console { height: 100dvh; overflow: hidden; }
 
 /* ---- responsive ---- */
 @media (max-width: 1099px) {
-  .strip, .session, .endbar { padding-left: var(--space-4); padding-right: var(--space-4); }
+  .strip, .statusbar, .endbar { padding-left: var(--space-4); padding-right: var(--space-4); }
   .strip { gap: 8px; }
 }

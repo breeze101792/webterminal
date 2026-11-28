@@ -15,7 +15,7 @@ rulebook the implementer follows for anything visual.
 |---|---|---|---|
 | — | [requirements/scope.md](requirements/scope.md) | must / should / out of scope, the MVP line | final |
 | — | [requirements/requirements.md](requirements/requirements.md) | REQ-* list, each testable | final |
-| — | [requirements/flows.md](requirements/flows.md) | login, several shells, capacity, reconnect, target failure, idle, restart | final |
+| — | [requirements/flows.md](requirements/flows.md) | login, several shells, capacity, reconnect, target failure, idle, restart, settings page | final |
 | — | [contracts/schemas.md](contracts/schemas.md) | `webterminal.toml`: every key, every validation rule | final |
 | — | [contracts/api.md](contracts/api.md) | HTTP routes, cookie, capacity probe | final |
 | — | [contracts/protocols.md](contracts/protocols.md) | WebSocket frames, sizing, close codes | final |
@@ -43,10 +43,10 @@ rulebook the implementer follows for anything visual.
 | — | [ui/guidelines.md](ui/guidelines.md) | tokens, contrast, components, a11y, do/don't | final |
 | — | [ui/login.md](ui/login.md) | login screen spec | final |
 | — | [ui/console.md](ui/console.md) | console screen spec | final |
-| — | [ui/mockup/index.html](ui/mockup/index.html) | one self-contained demo file: eleven frames, every screen at 1280 × 800 and one at 900 × 800, no scripts, no network | final |
+| — | [ui/mockup/index.html](ui/mockup/index.html) | one self-contained demo file: twelve frames, every screen at 1280 × 800 and one at 900 × 800, no scripts, no network | final |
 | — | [research/pty-web-terminal-facts.md](research/pty-web-terminal-facts.md) | cited facts: flask-sock, WS auth, xterm.js 6, PTY/ssh, resize | reference |
 
-Not created: `requirements/features/` (two screens, one feature file would
+Not created: `requirements/features/` (three screens, one feature file would
 duplicate `requirements.md`), `reference/` (no code yet), `hardware/` (no board).
 
 ## Decisions settled with the user

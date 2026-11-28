@@ -23,7 +23,7 @@ def create_app(cfg: Config) -> Flask
 | Parameters | `cfg`; in; owned by the app after the call. |
 | Returns | The app. |
 | Raises | Nothing: config errors happen in `config.load`, before this is called. |
-| Postconditions | `before_request` registered; `/ws/<target_id>` registered; `stopping` created; signal handlers chained; cookie settings applied; static route available; logging configured. |
+| Postconditions | `before_request` registered; `/ws/<target_id>`, `/settings` and the other page routes registered; `stopping` created; signal handlers chained; cookie settings applied; static route available; logging configured. |
 | Side effects | Installs signal handlers in the main thread only (a no-op with a warning under a non-main thread, which is how the test harness runs it). |
 | Context | Once per process, by gunicorn, before any request. |
 | Timing | Milliseconds. |
@@ -173,7 +173,7 @@ JSON carry `Cache-Control: no-store`, as `contracts/api.md` §1 requires.
 | Clause | Method | Test | Where |
 |---|---|---|---|
 | Gate order 1→5, each failing alone | integration, one request per check | T-0060 | host |
-| Gate applies to `/login`, `/static`, `/api/capacity`, `/ws/*` | integration, endpoint × check matrix | T-0061 | host |
+| Gate applies to `/login`, `/static`, `/api/capacity`, `/settings`, `/ws/*` | integration, endpoint × check matrix | T-0061 | host |
 | A new route is authenticated by default | integration: register a dummy route, request without a cookie, expect `302`/`401` | T-0062 | host |
 | Cookie attributes in both transports | integration: inspect `Set-Cookie` over HTTP and over TLS | T-0063 | host |
 | Absolute expiry, no refresh | integration: two requests 1 s apart, assert `exp` unchanged | T-0064 | host |

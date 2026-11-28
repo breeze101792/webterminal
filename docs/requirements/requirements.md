@@ -34,8 +34,8 @@ Changing the password invalidates every outstanding cookie.
 
 ### REQ-AUTH-004 — Host and Origin
 
-`POST /login`, `GET /`, `GET /api/capacity`, and `GET /ws/<id>` require
-`Host` to be in `[server].allowed_hosts`. WebSocket upgrades additionally
+`POST /login`, `GET /`, `GET /settings`, `GET /api/capacity`, and `GET /ws/<id>`
+require `Host` to be in `[server].allowed_hosts`. WebSocket upgrades additionally
 require a present `Origin` whose scheme is `https` when the transport is TLS
 and `http` when it is plain, and whose host:port is in `allowed_hosts`.
 
@@ -192,6 +192,17 @@ Copy and Paste work when the page is served over plain HTTP: copy falls back
 to a temporary textarea and `execCommand`, paste offers the dialog that calls
 `term.paste`. Neither path requires `navigator.clipboard`. Both act on the active
 tab and are disabled unless it is connected.
+
+### REQ-UI-004 — Settings page
+
+`GET /settings` requires the same cookie as the console and returns the same
+document with the Settings page visible, so the URL can be reloaded, bookmarked,
+or opened in a new window. From the console, `Settings` opens the page in place:
+the URL changes to `/settings`, the document does not reload, and every open tab
+and shell keeps running. The page changes five terminal preferences, applies them
+on `Save`, persists them in the browser, and reports when the write fails. `Back`
+and Escape close it without applying anything. No preference change ever trims an
+existing tab's buffer.
 
 ## Operations
 

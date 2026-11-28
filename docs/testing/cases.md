@@ -61,7 +61,7 @@ the contract fixes the text.
 |---|---|---|---|---|
 | T-0050 | REQ-AUTH-002, REQ-AUTH-005 | Raw WS upgrade with no cookie, under gunicorn gthread | HTTP `401`; no `Upgrade` header; no `101`; no child forked | host |
 | T-0051 | REQ-AUTH-001, REQ-AUTH-004 | Four requests, each failing exactly one of allowlist, cookie, Host, Origin | `403, 401, 400, 400` in that order; each later check is not reached | host |
-| T-0052 | REQ-AUTH-001 | Off-list `GET /login`, `GET /static/app.css`, `GET /api/capacity`, `GET /ws/x` | `403` for all four | host |
+| T-0052 | REQ-AUTH-001 | Off-list `GET /login`, `GET /static/app.css`, `GET /api/capacity`, `GET /settings`, `GET /ws/x` | `403` for all five | host |
 | T-0053 | REQ-TERM-001 | WS to `/ws/nope` with a valid cookie | `404`; no child; `used == 0` | host |
 | T-0054 | REQ-TERM-006 | `max_sessions=1`, one open socket, request a second | `503`, `Retry-After: 5`, body `max sessions reached` | host |
 | T-0055 | REQ-TERM-006 | A valid WS request at `max=1` with one session open: count forks; then close the session and retry | `503`, fork count unchanged; after the close, the same request upgrades and forks once; `used` returns to 0 | host |
@@ -75,7 +75,7 @@ the contract fixes the text.
 | # | Requirement | Method | Expected | Where |
 |---|---|---|---|---|
 | T-0060 | REQ-AUTH-001, REQ-AUTH-004 | Four **WebSocket upgrade** requests, each failing only one gate step | `403, 401, 400, 400`; a valid upgrade is `101` | host |
-| T-0061 | REQ-AUTH-001, REQ-AUTH-004, REQ-TERM-006 | Endpoint × check matrix: 4 routes (`/`, `/login`, `/api/capacity`, `/ws/<id>`) × 5 checks (allowlist, cookie, Host, Origin, capacity) | Every cell returns its refusal; the cookie exemption covers only `login` and `static`; capacity applies only to the WS route | host |
+| T-0061 | REQ-AUTH-001, REQ-AUTH-004, REQ-TERM-006 | Endpoint × check matrix: 5 routes (`/`, `/login`, `/api/capacity`, `/settings`, `/ws/<id>`) × 5 checks (allowlist, cookie, Host, Origin, capacity) | Every cell returns its refusal; the cookie exemption covers only `login` and `static`; capacity applies only to the WS route; `/settings` behaves exactly like `/` on every check | host |
 | T-0062 | REQ-AUTH-001 | Register a dummy route at `/tmp-test`; request it with no cookie | `302` to `/login` (authenticated by default), `403` off-list | host |
 | T-0063 | REQ-OPS-001 | Inspect `Set-Cookie` after a login over HTTP and over TLS | `HttpOnly; SameSite=Strict; Path=/` in both; `Secure` only under TLS; name `wt_session` | host |
 | T-0064 | REQ-AUTH-003 | Two authenticated requests 1 s apart; decode the cookie | `exp` unchanged (no sliding refresh) | host |
@@ -83,6 +83,7 @@ the contract fixes the text.
 | T-0066 | REQ-OPS-002 | Inspect the gunicorn command `start.sh` builds | `--workers 1`, `--worker-class gthread`, `--threads` equal to `server.threads` | host |
 | T-0067 | REQ-OPS-002 | `import webterminal` in a fresh interpreter, check threads and fds | `threading.active_count() == 1`; fd count unchanged | host |
 | T-0068 | REQ-AUTH-007, REQ-AUTH-002 | Six `POST /login` with a wrong password from the same peer, timing each; then inspect `Retry-After`; then one from another allowlisted peer | Each of the first five takes **at least** 300 ms; the sixth is `429` with `Retry-After` ≤ 60; the other peer still gets `401`, not `429` | host |
+| T-0069 | REQ-UI-004 | `GET /` and `GET /settings` with a valid cookie; inspect the HTML | Both `200`; `/settings` has `#wt-settings-page` without `hidden` and `#wt-app` with `inert`; `/` has the page `hidden` and `#wt-app` without `inert`; neither contains `wt-settings-dialog` | host |
 
 ## Interface — `deploy/check_browser.md`
 
@@ -94,6 +95,7 @@ the contract fixes the text.
 | T-0073 | REQ-UI-002, REQ-TAB-006 | At 1280×800 and 900×800, `prefers-reduced-motion: reduce`, keyboard only, four tabs | No horizontal page scroll; the strip scrolls, the page does not; focus ring visible; arrows/Home/End move between tabs; `Ctrl+Shift+Space` goes terminal ⇄ active tab; no cursor blink or spinner | deploy |
 | T-0074 | REQ-TERM-006 | A second browser window holds the only free slot; a tab is opened in the first window | `Session limit reached` panel in the new tab over an empty terminal; `Try again` after the other window closes its tab connects | deploy |
 | T-0075 | REQ-UI-002 | Press Reconnect after a lost connection | Panel says a new shell starts; buffer clears; a new pid appears in the log | deploy |
+| T-0100 | REQ-UI-004 | From a live console with a running `sleep`, open Settings, change font size, Save; reopen and press Back; then browser Back/Forward; then reload `/settings` | No reload and no resize frame on open or close; the shell keeps running; Save applies to open tabs, refits the active tab, persists across reload, and shows the toast; Back changes nothing and focus returns to `Settings`; the console takes no focus while the page is open; no-JS `/settings` still shows the form and its Back link | deploy |
 
 ## Service — `deploy/check_service.sh`
 

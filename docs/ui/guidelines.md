@@ -15,8 +15,9 @@ Related specs: [login](login.md) · [console](console.md) · [index](README.md)
 
 ## 1. Design stance
 
-- **The terminal is the product.** Chrome is a thin frame: one header row, no
-  card around the terminal, no gradients, no decorative illustrations.
+- **The terminal is the product.** Chrome is a thin frame: a 40 px tab strip above
+  and a 40 px status bar below, no card around the terminal, no gradients, no
+  decorative illustrations.
 - **Dark only.** A terminal in a dim room is the likely use, and the ANSI palette
   is authored for a dark background. A light theme would need a second ANSI
   palette and a second contrast audit; it is deliberately not shipped and there
@@ -45,7 +46,7 @@ scrollbars) render dark.
 | Token | Hex | Use | Separation or contrast |
 |---|---|---|---|
 | `--bg` | `#0B0F14` | Page and terminal background | reference |
-| `--surface` | `#111821` | Header, end bar, panels, login card | 1.08:1 vs `--bg` — region fill, not text |
+| `--surface` | `#111821` | Tab strip, status bar, end bar, panels, login card | 1.08:1 vs `--bg` — region fill, not text |
 | `--surface-2` | `#18212C` | Inputs, selects, secondary buttons | 1.18:1 vs `--bg` — control fill |
 | `--surface-3` | `#1F2A36` | Hover fill for controls, toast | 1.32:1 vs `--bg` |
 | `--overlay` | `rgba(5, 8, 12, 0.72)` | Scrim behind panels and dialogs | dims, not text; composite over `--bg` is ≈ `#070A0E` |
@@ -183,7 +184,7 @@ monospace stack that exists on Linux, macOS, and Windows.
 |---|---|---|---|---|
 | Login title | 28 px / 1.75 rem | 1.2 | 600 | 0 |
 | Panel title | 22 px / 1.375 rem | 1.25 | 600 | 0 |
-| Dialog title | 18 px / 1.125 rem | 1.3 | 600 | 0 |
+| Dialog / page title | 18 px / 1.125 rem | 1.3 | 600 | 0 |
 | UI body / panel body | 14 px / 0.875 rem | 1.5 | 400 | 0 |
 | Password input | 16 px / 1 rem | 1.4 | 400 | 0 |
 | Button, label, header control, tab label | 13 px / 0.8125 rem | 1.2 | 500 | 0.01em |
@@ -228,26 +229,43 @@ Base unit 4 px. Use only these steps.
 |---|---|---|
 | `--space-1` | 4 px | Icon-to-label gap, tight inline |
 | `--space-2` | 8 px | Control inner gaps, error offset |
-| `--space-3` | 12 px | Header gaps, panel actions |
+| `--space-3` | 12 px | Chrome gaps, panel actions |
 | `--space-4` | 16 px | Page gutter, terminal side padding |
-| `--space-5` | 20 px | Header padding, card section gap |
+| `--space-5` | 20 px | Chrome padding, card section gap |
 | `--space-6` | 24 px | Panel padding, stack gap |
 | `--space-8` | 32 px | Login card padding, section gap |
 | `--space-10` | 40 px | Login card top/bottom breathing room |
 | `--space-12` | 48 px | Large separation (rare) |
 | `--space-16` | 64 px | Not used by either screen |
 
-- Header: 20 px horizontal (16 px at 900–1099), 12 px between groups, 8 px
+- Chrome: 20 px horizontal (16 px at 900–1099), 12 px between groups, 8 px
   between buttons.
 - Tab strip: 20 px horizontal (16 px at 900–1099), 8 px between the tablist,
   `New tab`, and the badge. Between tabs 2 px; tab padding 0 3 px 0 12 px; 6 px
   between a tab's marker, its label, and its close button.
-- Session header: 20 px horizontal (16 px at 900–1099), 12 px between the state,
-  the target name, and the action group, 8 px between action buttons.
+- Status bar: 20 px horizontal (16 px at 900–1099), 12 px between the state, the
+  target name, and the action group, 8 px between action buttons.
 - Terminal: 12 px top, 16 px sides, 16 px bottom. Padding belongs to the host;
   xterm mounts in a child that fills it.
 - Login card: 32 px padding, fields separated by 20 px, label 4 px above input,
   error 8 px below input.
+
+### 4.1 Fixed heights
+
+| Token | Value | Use |
+|---|---|---|
+| `--strip-h` | 40 px | Tab strip |
+| `--bar-h` | 40 px | Status bar |
+| `--endbar-min-h` | 56 px | End bar minimum; it grows when its detail wraps |
+| `--settings-head-h` | 56 px | Settings page header |
+
+The chrome heights are tokens because three other rules consume them: the
+scrim's and the empty state's bottom inset (`--bar-h`), the toast's offset
+(`--bar-h` plus `--endbar-min-h` when the end bar is shown), and the footer
+shadow. A literal 40 or 56 in those rules is a defect. The settings header is a
+token for the same reason: it is a fixed height the page and the mockup both
+must agree on.
+
 
 ---
 
@@ -261,10 +279,14 @@ Base unit 4 px. Use only these steps.
 | `--radius-pill` | 999 px | Not used (badges are rectangular) |
 | `--border-w` | 1 px | All borders |
 | `--shadow-card` | `0 1px 2px rgba(0,0,0,.4), 0 16px 40px rgba(0,0,0,.45)` | Login card, panels, dialogs |
-| `--shadow-bar` | `0 -8px 24px rgba(0,0,0,.25)` | End bar |
+| `--shadow-bar` | `0 -8px 24px rgba(0,0,0,.25)` | Bottom chrome, cast upward once |
 | `--shadow-toast` | `0 8px 24px rgba(0,0,0,.5)` | Toast |
 
 - The terminal has no radius, border, or shadow. It is the page.
+- The bottom of the page carries one shadow, not two. The status bar casts it;
+  while the end bar is shown, the end bar casts it and the status bar goes flat.
+  Two stacked `--shadow-bar` values would draw a dark band between two rows of
+  the same `--surface`.
 - A tab's top corners are 4 px (`--radius-sm`). Its bottom corners are square, so
   the tab sits on the strip's hairline without a gap.
 - Focus rings use `outline`, never a shadow, so they are not clipped by
@@ -290,7 +312,10 @@ Base unit 4 px. Use only these steps.
   - the connecting dot is static;
   - the spinner is hidden (the text alone says the state);
   - the end bar and panels appear without a rise;
-  - `cursorBlink` is set to `false` at startup and when the media query changes.
+  - `cursorBlink` is forced off. The Settings page keeps the user's stored
+    choice and disables its control while the preference is on, with the hint
+    `Your system asks for reduced motion, so the cursor does not blink.` The
+    stored choice returns when the preference clears.
 - The reduced-motion preference is read with `matchMedia` and listened to; it is
   not a page-level toggle.
 
@@ -302,17 +327,17 @@ Base unit 4 px. Use only these steps.
 
 | Range | Behaviour |
 |---|---|
-| 1100 px and up | Reference layout. Page gutter 20 px. Tab strip and session header 40 px each. |
-| 900–1099 px | Compact. Page gutter 16 px, group gap 8 px, tab strip gap 8 px. Both header rows stay 40 px and one row each. |
+| 1100 px and up | Reference layout. Page gutter 20 px. Tab strip and status bar 40 px each. |
+| 900–1099 px | Compact. Page gutter 16 px, group gap 8 px, tab strip gap 8 px. The tab strip and the status bar stay 40 px and one row each. |
 | below 900 px | Not a supported product layout. It must not break, but no mobile design is promised. |
 
-At 900 px the two header rows are budgeted separately, because only the tab
+At 900 px the two fixed rows are budgeted separately, because only the tab
 strip can overflow into a scroller.
 
 | Row | Budget at 900 px |
 |---|---|
 | Tab strip | padding 32 + `New tab` 96 + cleartext badge 88 + gaps 24 = 240 fixed; the tablist scroller takes the remaining ~660 px. |
-| Session header | padding 32 + status ~96 + target name ~120 + actions ~132 (Paste 64, Copy 64) + gaps 24 ≈ 404 px. |
+| Status bar | padding 32 + status ~96 + target name ~120 + Paste 64 + Copy 64 + Settings 82 + gaps 60 ≈ 518 px. |
 
 Nothing in the page may scroll horizontally at 900 px except the tablist, which
 scrolls inside its own 660 px box. A tab is never narrowed below 104 px to make
@@ -322,29 +347,45 @@ more fit; the strip scrolls instead.
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│ [vim uart.c] [bash ~] [ssh bench-01] [+ New tab]    Cleartext │ 40
+│ [vim uart.c] [bash ~] [ssh bench-01] [+ New tab]    Cleartext │ 40  strip
 ├──────────────────────────────────────────────────────────────┤
-│ ● Connected   Target  ssh bench-01      [Paste] [Copy]         │ 40
+│  xterm.js — fills the remaining viewport, scrolls internally  │ 1fr term
 ├──────────────────────────────────────────────────────────────┤
-│  xterm.js — fills the remaining viewport, scrolls internally │ 1fr
+│ Target exited. Reconnect starts a new shell…      [Reconnect] │ auto, ≥56  endbar
 ├──────────────────────────────────────────────────────────────┤
-│ Target exited. Reconnect starts a new shell…      [Reconnect] │ auto, ≥56
+│ ● Connected   Target  ssh bench-01   [Paste] [Copy] [Settings]│ 40  statusbar
 └──────────────────────────────────────────────────────────────┘
 ```
 
-- `height: 100dvh; display: grid; grid-template-rows: auto auto 1fr auto;`
+- `height: 100dvh; display: grid; grid-template-rows: auto 1fr auto auto;`
   `overflow: hidden` on `html, body`.
-- Row 1 is the tab strip: `--surface`, `min-height: 40px`, 1 px `--border`
-  bottom. Row 2 is the slim session header: `--surface`, `min-height: 40px`,
-  1 px `--border` bottom. It is absent when no tab is open.
+- The four regions are assigned with named grid areas — `strip`, `term`,
+  `endbar`, `bar` — not by DOM order. The markup order stays strip → status bar →
+  terminal → end bar, so the tab order in §9 is unchanged; only the painted
+  position moves. Do not reorder the markup to achieve the layout: that would put
+  Paste, Copy and Settings after the terminal, where Tab cannot reach them.
+- Row 1 is the tab strip: `--surface`, `--strip-h`, 1 px `--border` bottom.
+- Row 2 is the terminal. It owns the remaining height and is the only scrolling
+  region. `min-height: 0` so the grid row can shrink.
+- Row 3 is the end bar (`--endbar-min-h`), present only after the active tab's
+  session ends.
+- Row 4 is the status bar: `--surface`, `--bar-h`, 1 px `--border` top, always
+  present, at the screen edge. It is the page's only footer in the live state.
 - One tab is one PTY and one socket. The strip is the only place a session's
-  existence is shown; the session header is the only place the active session's
+  existence is shown; the status bar is the only place the active session's
   state, target, and actions are shown.
+- With no tab open the status bar stays and shows only `Settings`; the session
+  fields are hidden, not the bar. Settings must not disappear with the last tab.
 - The terminal host is the only scrolling region. `overscroll-behavior: contain`.
+- The Settings page (§8.13) is an opaque, fixed overlay and a sibling of the
+  console grid, not a fifth row: `position: fixed; inset: 0; overflow-y: auto`.
+  It leaves `#wt-app` untouched, so a live terminal never re-fits when the page
+  opens or closes. The document never scrolls; the page does.
 - The end bar belongs to the active tab and is absent until that tab's session
   ends, so the terminal gets the full height. When it appears, the host resizes
   and xterm re-fits.
-- Below the terminal there is no page footer. The end bar is the only footer.
+- No page footer exists other than these two rows. Nothing is added below the
+  status bar.
 
 ### 7.3 Login
 
@@ -372,11 +413,21 @@ more fit; the strip scrolls instead.
 
 | Layer | z-index |
 |---|---|
-| Header, end bar | 10 |
+| Tab strip, status bar, end bar | 10 |
 | Scrim | 20 |
 | Centred panel | 21 |
-| Dialog / native top layer | browser top layer |
 | Toast | 120 |
+| Settings page | 200 |
+| Dialog / native top layer | browser top layer |
+
+The scrim covers the terminal and the end bar only: `inset: var(--strip-h) 0
+var(--bar-h) 0`. The tab strip and the status bar stay outside it and stay
+clickable, so `Settings` is reachable while a connecting or failure panel is up.
+
+The Settings page is a body-level sibling of `#wt-app`, not a child: at 200 it
+covers the whole console, including the toast, and it is opaque. Nothing is
+painted over it. While it is open `#wt-app` is `inert`, so the console keeps its
+position but takes no focus and no pointer.
 
 ---
 
@@ -449,25 +500,28 @@ The Show/Hide control is a 32 px ghost button inside the field, right 4 px,
 font 12/500, `aria-pressed`. It never submits the form. Its focus ring is drawn
 inside the field.
 
-### 8.3 Select (target picker)
+### 8.3 Select
 
-- One place in the product: the `New tab` dialog, where it picks the target of
-  the tab that is about to open. There is no target select in the header and no
-  way to change a tab's target.
-- Native `<select>`, `appearance: none`, height 32 px, full dialog width (420 px
-  minus 24 px padding each side), fill `--surface-2`, border `--border-control`,
+- Two places in the product: the `New tab` dialog, where it picks the target of
+  the tab that is about to open, and the `Settings` page, where each row picks
+  one terminal preference. There is no target select in the tab strip or the
+  status bar and no way to change a tab's target.
+- Native `<select>`, `appearance: none`, height 32 px, full width of its field:
+  420 px minus 24 px padding each side in a dialog, at most 320 px on the
+  Settings page. Fill `--surface-2`, border `--border-control`,
   radius 6 px, text 13/500 `--text`, padding 0 32 px 0 8 px.
 - The chevron is a CSS-drawn 6 px square rotated 45°, `--text-muted`, in a
   wrapper's `::after`; no image or font glyph.
-- The visible label "Target" is a `<label for>` to the left, 13/500
-  `--text-muted`. If it must be hidden at narrow widths, use a visually hidden
-  class, not `display: none`, so the control keeps its name.
+- The visible label is a `<label for>`, 13/500 `--text-muted`. If it must be
+  hidden at narrow widths, use a visually hidden class, not `display: none`, so
+  the control keeps its name.
 - The native dropdown uses the OS palette; `color-scheme: dark` is the only
   styling attempt. Never fake a listbox.
-- Long labels truncate in the closed control. The full label is in the select's
-  `title` and in the accessible name's option text.
+- Long option text truncates in the closed control. The full label is in the
+  select's `title`.
 - Disabled: fill `--surface`, text `--text-disabled`, border `--border`. The
-  `New tab` dialog never disables it, even with one target.
+  `New tab` dialog never disables its select, even with one target; the
+  `Settings` page disables exactly one — `Cursor blink` under reduced motion.
 
 ### 8.4 Badge (cleartext)
 
@@ -497,8 +551,10 @@ inside the field.
 
 ### 8.6 Centred panel (empty, connecting, limit, failed)
 
-- Scrim: `--overlay`, covers the terminal area only. Both header rows stay
-  legible. The empty-state panel has no scrim because nothing is behind it.
+- Scrim: `--overlay`, covers the terminal and the end bar only —
+  `inset: var(--strip-h) 0 var(--bar-h) 0`. The tab strip and the status bar stay
+  legible and clickable (`Settings` in particular). The empty-state panel has no
+  scrim because nothing is behind it.
 - Panel: max-width 400 px, `width: calc(100% - 48px)`, fill `--surface`, border
   1 px `--border`, radius 10 px, padding 24 px, `--shadow-card`.
 - Anatomy: optional 22/600 title, 14/400 `--text-muted` body (1.5 line-height),
@@ -508,7 +564,7 @@ inside the field.
 - A failed panel is `role="alert"` with `aria-labelledby` and
   `aria-describedby`; it takes focus on the heading. A connecting panel is
   `role="status"` (polite).
-- Panels are not modal; the header stays usable. Only one panel is visible.
+- Panels are not modal; the chrome stays usable. Only one panel is visible.
 - The empty-state variant has no scrim, no button, and no live region. Its copy
   is `No open tabs` and `Open a tab to start a shell on a target.` It appears
   only when the tab count is zero.
@@ -522,7 +578,7 @@ inside the field.
   default focus.
 - Escape cancels through the dialog's `cancel` event; the page does not add a
   key handler. Focus returns to the control that opened the dialog.
-- Default focus is `Cancel` for the New tab dialog, and the textarea for Paste.
+- Default focus is `Cancel` for the New tab dialog and the textarea for Paste.
   `Cancel` closes any dialog without acting.
 - The Paste dialog adds a 120 px mono textarea with a 13/500 label and a 12/400
   `--text-muted` hint. The `New tab` dialog adds one `Target` select (§8.3) and
@@ -530,14 +586,23 @@ inside the field.
 - The confirming action uses the primary fill and names itself (`Open tab`,
   `Send to terminal`). `Cancel` is secondary. Never a red filled button; red is
   reserved for failures.
-- Dialogs used: New tab, Paste. There is no Switch target dialog (a tab's target
-  is fixed for its life) and no Disconnect dialog (closing the tab ends the
-  session).
+- Dialogs used: New tab, Paste. The Settings page is a document view, not a
+  dialog (§8.13). There is no Switch target dialog (a tab's target is fixed for
+  its life) and no Disconnect dialog (closing the tab ends the session).
+- No dialog applies its changes while it is open. A live change makes Escape a
+  "keep my changes" key while the contract says Escape cancels, and it leaves no
+  way to undo. Read the controls when `Save` is pressed; write nothing before.
+  The Settings page follows the same rule (§8.13): `Save` is the only commit. The
+  console controls are `inert` while the page is up, so they cannot move under
+  the form; that is what makes the rule safe without a focus trap.
 
 ### 8.8 End bar
 
-- Fill `--surface`, 1 px `--border` top, `--shadow-bar`, min-height 56 px,
-  padding 12 px 20 px (16 px at 900–1099).
+- Fill `--surface`, 1 px `--border` top, min-height `--endbar-min-h`, padding
+  12 px 20 px (16 px at 900–1099). It sits above the status bar, not at the
+  screen edge.
+- It casts `--shadow-bar` upward while it is shown; the status bar below it goes
+  flat (§5). The pair reads as one footer with two rows.
 - Layout: a text column (title 13/600 `--text`; detail 13/400 `--text-muted`,
   max 70 ch) and a primary `Reconnect` button pushed right. Wraps without
   horizontal scroll.
@@ -550,9 +615,13 @@ inside the field.
 
 ### 8.9 Toast
 
-- Bottom centre, 16 px above the end bar or viewport bottom, max 420 px, fill
-  `--surface-3`, border 1 px `--border`, radius 6 px, padding 8 px 12 px, text
-  13/400 `--text`, `--shadow-toast`.
+- Bottom centre, 16 px above the bottom chrome. The offset is measured when the
+  toast is shown: `16px + status bar height + end bar height when visible`. The
+  end bar grows when its detail wraps, so `--endbar-min-h` is a floor, not the
+  offset; a fixed `56px` puts the toast inside the bar. The `calc` in §5 is a
+  fallback for the first frame, not the rule.
+- Max 420 px, fill `--surface-3`, border 1 px `--border`, radius 6 px, padding
+  8 px 12 px, text 13/400 `--text`, `--shadow-toast`.
 - `role="status"`, polite. One at a time; a new message replaces the old.
 - Visible 2.5 s then fades out (no fade under reduced motion).
 - Copy is exact and short; see the console spec.
@@ -611,7 +680,7 @@ the untruncated label.
   name adds the state word when a marker is present: `ssh bench-01, connecting`,
   `ssh bench-01, closed`. Without a marker the name is the label alone.
 - A hidden tab's marker is the only visual state cue. The state word lives in
-  the tab's accessible name and, once the tab is active, in the session header.
+  the tab's accessible name and, once the tab is active, in the status bar.
   This is the one place a state leans on a shape plus a colour; it is stated
   rather than hidden.
 - No tab state animates except the busy dot's pulse, which stops under reduced
@@ -657,8 +726,8 @@ Closing a tab is the only way to end a session.
 - Selection follows focus. Switching tabs costs nothing and hidden sockets stay
   open, so a two-step arrow-then-Enter model would only add a step.
 - No live region announces a tab switch: an `aria-live` region that fires on
-  every arrow key is noise. The newly active tab's state word is in the session
-  header, which is the existing polite status region.
+  every arrow key is noise. The newly active tab's state word is in the status
+  bar, which is the existing polite status region.
 - At the cap `New tab` is `aria-disabled="true"` (§8.1), keeps focus, and says
   `Tab limit reached. Close a tab to open another.` — in its `title`, in the
   element its `aria-describedby` points at (so a keyboard user hears the reason
@@ -672,6 +741,160 @@ Closing a tab is the only way to end a session.
   kill every open shell.
 - At 900 px the fixed items are `flex: 0 0 auto` and only the tablist shrinks and
   scrolls. No tab is dropped or narrowed below 104 px; both rows stay 40 px.
+
+### 8.12 Status bar
+
+The bottom row. It carries the active tab's session state and its controls, plus
+the one page-level control in the shell, `Settings`. It is always present.
+
+```
+│ ● Connected   Target  ssh bench-01        [Paste] [Copy] [Settings] │
+```
+
+- Container: `--surface`, `--bar-h`, 1 px `--border` top, padding 20 px (16 px at
+  900–1099), gap 12 px, `display: flex; align-items: center`. No wrap. It casts
+  `--shadow-bar` unless the end bar is shown (§5, §8.8).
+- Order left to right: status indicator (§8.5) → target name → spacer →
+  `Paste` → `Copy` → `Settings`.
+- Target name: `Target` 13/500 `--text-muted`, then the label 13/400 `--text`
+  (8.46 / 15.11 on `--surface`). Text only; no select, no link.
+- `Paste` and `Copy`: secondary 32 px (§8.1). `Paste` is enabled only while the
+  active tab is Connected. `Copy` is enabled only while Connected with a
+  selection. Both are inside one `.statusbar__actions` group with 8 px gaps.
+- `Settings`: secondary 32 px, visible label `Settings`, an `<a href="/settings">`
+  in its own `.statusbar__settings` group separated from the clipboard pair by
+  12 px. It is a link, not a button: it changes the URL and the browser history,
+  so middle-click and "open in new window" work. It is text, not a gear glyph:
+  §8.1 allows no icon-only buttons, and a label needs no tooltip.
+- Empty state (`no tabs`): the bar stays; the status indicator, the target name
+  and the clipboard group are hidden, `Settings` stays and is the only control.
+  Mark the bar `.is-empty` and hide the three children; never hide the bar
+  itself, or Settings disappears with the last tab.
+- Every control acts on the active tab except `Settings`, which is page-level.
+  `Paste` and `Copy` keep their positions; `Settings` never moves.
+- The state word is written with `textContent`, never HTML.
+- There is no `Disconnect` control. The tab is the session: closing the tab ends
+  it.
+- A `Settings` click opens the page from the link, so focus returns there on
+  close (§8.13). The page does not open from the keyboard chord.
+- A plain left click on `Settings` opens the page in place: `history.pushState`
+  changes the URL to `/settings` and the document never reloads, so every tab
+  and every shell keep running. Ctrl/Cmd/Shift-click and middle click are left
+  to the browser; the new window is a fresh document with no open shells, and it
+  is not the session-preserving path. The link's `href` is the same page, so it
+  still works without JavaScript.
+
+### 8.13 Settings page
+
+Route `/settings`, opened by `Settings` in the status bar (§8.12). It changes
+terminal preferences in the browser only: it sends nothing to the server,
+changes no session, and never touches a running shell. It is a page, not a
+dialog: `GET /settings` renders the same console document with `#wt-app` marked
+`inert` and the page already visible, so a reload, a bookmark, or a new window
+shows the page with no flash. Opened in place, the link uses `history.pushState`
+and the document never reloads, so every open tab and its socket keep running.
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│ [← Back]  Settings                                            │ 56  header
+├──────────────────────────────────────────────────────────────┤
+│                                                              │
+│  Terminal preferences for this browser.                      │
+│                                                              │
+│  Font size                                                   │
+│  [ 14 px ▾ ]                                                 │
+│  …                                                           │
+│                                                              │
+│  [Reset to defaults]                                  [Save] │
+└──────────────────────────────────────────────────────────────┘
+```
+
+- Container: `position: fixed; inset: 0; z-index: 200; height: 100dvh;
+  overflow-y: auto; background: var(--bg)`. It is out of flow, so it never
+  resizes `#wt-app` or the terminal; the document itself never scrolls. The
+  whole page scrolls, header included, so `Save` stays reachable at 200 % zoom
+  and on a short viewport.
+- Header: `--surface`, `--settings-head-h`, 1 px `--border` bottom, padding
+  0 20 px, flex, `align-items: center`, gap 16 px. `Back` is a secondary 32 px
+  link with a 14 px leading arrow and the visible label `Back`; its `href` is
+  `/`, so it works without JavaScript. Title 18/600 `Settings` beside it, left
+  aligned — the page is a screen, not a 420 px card.
+- Content: one column, `max-width: 560px`, `margin: 0 auto`, padding
+  32 px 20 px 48 px. Lead line 14/400 `--text-muted`: `Terminal preferences for
+  this browser.` Then five field rows, each `label` 13/500 `--text-muted` 4 px
+  above a select (§8.3) capped at 320 px wide, 16 px between rows.
+- Action row 24 px below the last row: `Reset to defaults` ghost, pushed left
+  with `margin-right: auto`; `Save` primary, right. No `Cancel`: `Back` is the
+  only way out and it discards, so a second discard control adds nothing.
+- Default focus on open is the title, made focusable with `tabindex="-1"`, so a
+  screen reader announces the page instead of landing in a control. Focus
+  returns to `Settings` in the status bar on close.
+- While the page is open `#wt-app` is `inert`: the tab strip, the terminal, the
+  end bar and every console control are out of the focus order and the
+  accessibility tree. The polite live region lives outside `#wt-app` so a
+  session that ends in the active tab is still announced (§10).
+- The page opens with the current settings in the five controls, filled on every
+  open — deep link, Back/Forward, and second visit alike. `localStorage` is read
+  once at start-up, so another window's `Save` is not picked up until this page
+  reloads, and a failed write keeps this page's values. Reading the controls
+  before they are filled would save the first `<option>` of each.
+
+| Row | Control | Values | Default | Applies to |
+|---|---|---|---|---|
+| `Font size` | select | `13 px`, `14 px`, `16 px`, `18 px` | `14 px` | every open tab, immediately |
+| `Line height` | select | `1.1`, `1.2`, `1.3`, `1.4` | `1.3` | every open tab, immediately |
+| `Cursor style` | select | `Block`, `Underline`, `Bar` | `Block` | every open tab |
+| `Cursor blink` | select | `On`, `Off` | `On` | every open tab |
+| `Scrollback` | select | `1000`, `5000`, `10000` lines | `5000` lines | tabs opened after saving |
+
+- `Font size`, `Line height`, `Cursor style` and `Cursor blink` are xterm options
+  and take effect on the open tabs as soon as `Save` is pressed; the active tab is
+  fitted again and its size sent, because a font change alters the cell grid
+  inside a box that does not change size. Hidden tabs are fitted on activation as
+  usual.
+- `Scrollback` deliberately does **not** apply to open tabs. xterm trims the
+  buffer when the scrollback shrinks, so applying `10000 → 1000` to a background
+  tab would silently delete most of its output, which is the tab's only record.
+  The hint under the row says so: `Applies to tabs opened after saving.` This is
+  the one row whose stored value can disagree with an existing tab.
+- `Cursor blink` stores the user's choice, but the effective option is the choice
+  **and** not `prefers-reduced-motion: reduce`. While the preference is on, the
+  select is disabled (`--text-disabled`) and the hint under it reads `Your system
+  asks for reduced motion, so the cursor does not blink.` The stored choice is
+  kept and used again when the preference clears. Never report `On` with no
+  explanation while the cursor is solid.
+- `Reset to defaults` writes the default values into the five controls and does
+  nothing else. It does not apply, does not save, and is undone by `Back`.
+- `Save` reads the five controls, applies them, persists, closes the page, focus
+  back on `Settings`, and shows the toast `Settings saved.` A failed storage write
+  still applies the values for this page and shows `Settings applied for this
+  page only.` instead. The toast is measured and shown after the page is closed,
+  so it sits above the status bar where the rule expects it.
+- `Back` and Escape read nothing, apply nothing, write nothing, and close the
+  page. The page is never live-previewed.
+- History: a plain click on `Settings` pushes one entry, `/settings`. The
+  browser's Back button closes the page and returns to the console; Forward
+  reopens it. `Save` and `Back` leave through the same rule: if this session
+  pushed the entry, `history.back()`; otherwise (a direct `/settings` load)
+  `replaceState` to `/` and close. That keeps one console entry, never a
+  duplicate `/`, so a following Back press always does something visible.
+  After a reload of a pushed `/settings`, the browser keeps the state, so
+  `Save` and `Back` return through history to the console document; the reload
+  already ended every shell, so a page load is the honest result and the toast
+  is lost.
+- A direct `/settings` load opens no tab behind the page. Closing the page with
+  no tabs runs the console start path and opens the default target.
+- `/settings` requires the same cookie as `/`. Without it the gate redirects to
+  `/login`, and signing in lands on `/`; the page is one click away again.
+- The page is wired before the terminal-availability guard and needs no xterm:
+  if the vendored scripts fail, `/settings` still shows the form and its `Back`
+  link. Without JavaScript the form and `Back` render; `Save` does nothing,
+  because the preferences exist only in the browser.
+- A session that ends while the page is open is reported when the page closes,
+  by the end bar and the state word. Only the polite announcement is immediate;
+  there is no banner over the page.
+- No theme switch, no font-family choice, and no colour control: the palette is
+  audited, and dark is the only theme (§1, §2).
 
 ---
 
@@ -688,8 +911,8 @@ text.
 
 | Chord | Action | Scope / condition |
 |---|---|---|
-| `Ctrl+Shift+Space` | Toggle focus between the terminal and the tab strip (focuses the active tab) | Console screen only; ignored while a dialog is open or no tab is open |
-| `Escape` | Cancel the open dialog | Handled by the native `<dialog>` only; when no dialog is open it goes to the shell |
+| `Ctrl+Shift+Space` | Toggle focus between the terminal and the tab strip (focuses the active tab) | Console screen only; ignored while a dialog or the Settings page is open, or no tab is open |
+| `Escape` | Cancel the open dialog, or close the Settings page | Dialogs through the native `cancel` event; the page with its own key handler. When neither is open it goes to the shell |
 | `Shift+PageUp` / `Shift+PageDown` | Scroll the xterm scrollback | xterm.js default; not a page shortcut |
 
 xterm.js-free implementation: one capture-phase listener on `document`:
@@ -721,12 +944,16 @@ function onGlobalKey(e) {
   terminal or dialog behaviour, not page shortcuts.
 
 Tab order in the live state: the tablist (one stop, on the active tab) →
-`New tab` → Paste → Copy (only when a selection enables it) → the
+`New tab` → Paste → Copy (only when a selection enables it) → `Settings` → the
 terminal. Tab inside the terminal goes to the shell, so `Ctrl+Shift+Space` is the
 documented way out. When the end bar appears, focus is already on `Reconnect`, so
-Enter reconnects without a second shortcut. Arrow keys, `Home`, `End`, and
-`Delete` act inside the tablist only; they are component keys, not page
-shortcuts, and they are dead whenever focus is outside the strip.
+Enter reconnects without a second shortcut; in the document order that button comes
+after the terminal, and it is painted above the status bar — reachable, but not in
+the visual top-to-bottom order. Arrow keys, `Home`, `End`, and `Delete` act inside
+the tablist only; they are component keys, not page shortcuts, and they are dead
+whenever focus is outside the strip.
+While the Settings page is open the console is `inert` and leaves the tab order;
+the page's own order is `Back` → the five selects → `Reset to defaults` → `Save`.
 Browser-reserved chords (Ctrl+W, Ctrl+T, Alt+Tab, F11, …) are out of the page's
 reach and are not product shortcuts.
 
@@ -734,11 +961,16 @@ Focus rules:
 
 - Focus ring is a 2 px `--focus` outline at 2 px offset on every focusable
   control; the terminal uses the 2 px inset accent ring.
-- `<dialog>` traps focus natively; `Cancel` is the default focus for the two
-  confirmations, and the textarea for Paste.
+- `<dialog>` traps focus natively; `Cancel` is the default focus for the New tab
+  dialog and the textarea for Paste.
+- The Settings page is not a dialog and does not trap focus: `#wt-app` is
+  `inert` instead, the title receives focus on open, and focus returns to the
+  `Settings` link on close. `inert` is removed **before** the link is focused,
+  or the focus call is dropped.
 - Focus is never moved while the user is typing in the terminal, except when the
   active tab's session ends, and then it moves to `Reconnect`. A session that ends
-  in a hidden tab moves nothing.
+  in a hidden tab moves nothing. While the Settings page is open, the console is
+  `inert`, so those moves are no-ops and focus stays on the page.
 - After a successful connect, focus the terminal only if focus is still on the
   connecting panel or the page body.
 
@@ -761,16 +993,26 @@ Focus rules:
 - **Quiet background change**: a session that ends in a hidden tab moves no
   focus and makes no announcement. The ring marker and the tab's accessible name
   carry it, and the end bar and its live region appear only when that tab is
-  activated.
+  activated. While the Settings page is open the rule changes: the page covers
+  the console, so a session that ends in the **active** tab is announced through
+  the live region that sits outside the inert `#wt-app`, and the end bar is
+  found on return. This is the one place the page speaks while it covers the
+  shell.
+- **Settings page**: `#wt-app` is `inert` while the page is open, so the console
+  leaves the focus order and the accessibility tree. The page's title receives
+  focus on open and focus returns to the `Settings` link on close. The page is
+  not a dialog and has no backdrop; it is a screen with a `Back` link.
 - **Not colour-only**: every state pairs its dot with the words in §2.2; the
   cleartext badge is text + icon + hidden sentence; errors are icon + text; the
   selected target is text in the select.
 - **Live regions**: connection state (`role="status"`), panel alerts
   (`role="alert"` once), the end-bar text column (`role="status"`), toast
-  (`role="status"`). Terminal output is not announced by the page; xterm's own
-  accessibility tree is out of scope.
+  (`role="status"`), and the live region for hidden-tab changes, which sits
+  outside `#wt-app` so it keeps working under `inert`. Terminal output is not
+  announced by the page; xterm's own accessibility tree is out of scope.
 - **Reduced motion**: §6. Connection transitions, spinner, dot pulse, footer
-  rise, toast, and cursor blink all stop.
+  rise, toast, and cursor blink all stop. The Settings page keeps the stored
+  blink choice and disables its control, with a hint, while the preference is on.
 - **Labels**: every input has a visible `<label>`; buttons have visible labels;
   the cleartext detail is a visually hidden sentence, not a hover-only tooltip.
 - **Zoom / reflow**: the AA checks above target 900 px and wider, per the product
@@ -787,12 +1029,20 @@ Focus rules:
 
 - Keep the terminal background identical to the page background.
 - Use one accent and let state colours do the signalling, always with words.
-- Keep both header rows at 40 px, one line each; let only the tablist scroll
-  sideways.
+- Keep the tab strip and the status bar at 40 px, one line each; let only the
+  tablist scroll sideways.
 - One tab is one session. Keep a hidden tab's socket and buffer alive and fit it
   again only when it is activated.
-- Put page-level information (the cleartext badge, `New tab`) in the strip and
-  per-session information (state word, target, actions) in the session header.
+- Put page-level information (`New tab`, the cleartext badge) in the strip and
+  per-session information (state word, target, clipboard) in the status bar. The
+  status bar also carries `Settings`, because the strip has no room left at
+  900 px and the status bar is the only row that is always on screen.
+- Keep the status bar on screen with no tab open, showing `Settings` alone.
+- Keep `Settings` a page over the console. Open it in place with
+  `history.pushState`, never by navigating: a reload kills every shell. The link
+  is still a real `<a href="/settings">`, so a new window gets a working page.
+- Give the Settings page its own header, `Back` link, and title. A modal is for
+  a decision (New tab, Paste), not for a screen of preferences.
 - Put a destructive or connection-ending action behind a confirm dialog, except
   the single tab's close button, whose name states its one-tab scope. There is no
   other way to end a session, so no other confirmation exists.
@@ -816,6 +1066,16 @@ Focus rules:
   tablist with a roving tabindex.
 - Don't print the session count, the cap, or the idle timeout as a number.
 - Don't move focus or announce when a session ends in a hidden tab.
+- Don't let a preference change trim a terminal buffer. Scrollback applies to
+  tabs opened after saving, never to a tab that already holds output.
+- Don't hide the status bar or let the scrim cover it. Only its session fields
+  disappear when no tab is open, and the Settings page covers the whole console
+  because it is a screen, not a scrim over a screen.
+- Don't apply the settings page's values before `Save`. `Back` and Escape must
+  mean "change nothing".
+- Don't navigate away from the console to open Settings. The in-place page is
+  what keeps every open shell alive; the same URL in a new window is a fresh
+  document and cannot.
 - Don't add a light theme, a theme switch, a sidebar, tabs for navigating
   screens, or decorative cards around the terminal.
 - Don't style native select options; let the OS draw the dropdown.
@@ -829,7 +1089,7 @@ Full list with owners in [README.md](README.md#assumptions). The values below
 are invented because the product brief did not fix them:
 
 - The product name shown in the UI is "Web terminal" (placeholder).
-- Routes are `/login` and `/`.
+- Routes are `/login`, `/`, and `/settings`; the socket is `/ws/<target_id>`.
 - The close-code mapping (4000 idle, 4001 target exit) and the capacity signal
   for the 503 are backend contracts, not existing facts.
 - The idle timeout duration is server-set and is not displayed.
@@ -846,9 +1106,25 @@ are invented because the product brief did not fix them:
   dialog is gone.
 - Tabs are append-only and in creation order: no drag, no reordering, no
   restore. A reload loses every tab; closing the browser tab ends every session.
+- Only terminal preferences persist: font size, line height, cursor style, cursor
+  blink, scrollback. They live in one versioned `localStorage` key, they are
+  per-browser not per-account, and a reload loses every tab and every buffer while
+  keeping the preferences. Nothing else is stored — no tab list, no targets, no
+  output. The page states the persistence in its body line.
+- The `Settings` page is an invention of the same order as the `New tab` dialog.
+  The brief did not ask for configurable terminals; it fixes only that the UI does
+  not print the idle timeout or the tab cap, and neither is on the page.
+- The settings page is a route, not a dialog: `/settings` renders the same
+  document with the page already revealed and `#wt-app` inert, so the URL can be
+  reloaded, bookmarked, or opened in a new window. Opening it in place pushes one
+  history entry and never navigates, which is what keeps the open shells alive.
+- A session that ends while the settings page is open is reported when the page
+  closes. Only the polite announcement is immediate; the page carries no banner.
+- The tab strip needs no new colour token: `--surface` for the strip,
+  `--surface-2` for hover, `--surface-3` for the active tab, `--accent` for the
+  active-tab bar, `--text-faint` for the ended marker and label. The status bar
+  reuses `--surface`, `--border` and `--shadow-bar` and adds no colour token; it
+  adds only the three height tokens in §4.1.
 - A tab's label box is fixed at 140 px, about 19 characters at 13/500. It
   keeps a 15-character bash title whole and truncates longer program titles with
   an ellipsis. A 140 px label makes a 185 px tab, inside the 200 px maximum.
-- The tab strip needs no new colour token: `--surface` for the strip,
-  `--surface-2` for hover, `--surface-3` for the active tab, `--accent` for the
-  active-tab bar, `--text-faint` for the ended marker and label.

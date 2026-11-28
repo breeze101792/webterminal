@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Web terminal</title>
+<title>{% if initial_view == "settings" %}Settings — Web terminal{% else %}Web terminal{% endif %}</title>
 <link rel="stylesheet" href="/static/vendor/xterm.css">
 <link rel="stylesheet" href="/static/app.css">
 <script src="/static/vendor/xterm.js" defer></script>
@@ -12,7 +12,7 @@
 </head>
 <body class="page-console">
 
-<div class="app" id="wt-app">
+<div class="app" id="wt-app"{% if initial_view == "settings" %} inert{% endif %}>
 
   <div class="strip">
     <div class="scroller" id="wt-scroller">
@@ -32,16 +32,19 @@
     {% endif %}
   </div>
 
-  <div class="session" id="wt-session" hidden>
+  <div class="statusbar" id="wt-statusbar">
     <span class="status" id="wt-state" role="status" aria-live="polite" aria-atomic="true">
       <span class="status__dot" aria-hidden="true"></span><span id="wt-state-text">Connecting…</span>
     </span>
-    <span class="session__target">Target <b id="wt-target"></b></span>
-    <span class="session__spacer"></span>
-    <span class="session__actions">
+    <span class="statusbar__target">Target <b id="wt-target"></b></span>
+    <span class="statusbar__spacer"></span>
+    <span class="statusbar__actions">
       <button type="button" class="btn btn--secondary" id="wt-paste" disabled>Paste</button>
       <button type="button" class="btn btn--secondary" id="wt-copy" disabled
               title="Select text in the terminal to copy.">Copy</button>
+    </span>
+    <span class="statusbar__settings">
+      <a class="btn btn--secondary" id="wt-settings" href="/settings">Settings</a>
     </span>
   </div>
 
@@ -71,8 +74,79 @@
   <div class="toast" id="wt-toast" role="status" aria-live="polite" hidden></div>
 
   <p class="sr-only" id="wt-cap-reason"></p>
-  <p class="sr-only" id="wt-live" role="status" aria-live="polite" aria-atomic="true"></p>
 </div>
+
+<p class="sr-only" id="wt-live" role="status" aria-live="polite" aria-atomic="true"></p>
+
+<main class="settings-page" id="wt-settings-page"{% if initial_view != "settings" %} hidden{% endif %}>
+  <header class="settings-page__header">
+    <a class="btn btn--secondary" id="wt-settings-back" href="/">
+      <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M11.5 7h-9M6 3.5 2.5 7 6 10.5"/></svg>
+      Back
+    </a>
+    <h1 class="settings-page__title" id="wt-settings-title" tabindex="-1">Settings</h1>
+  </header>
+  <div class="settings-page__body">
+    <p class="settings-page__lead">Terminal preferences for this browser.</p>
+    <div class="settings-page__field">
+      <label class="flabel" for="wt-opt-fontsize">Font size</label>
+      <div class="select">
+        <select id="wt-opt-fontsize">
+          <option value="13">13 px</option>
+          <option value="14">14 px</option>
+          <option value="16">16 px</option>
+          <option value="18">18 px</option>
+        </select>
+      </div>
+    </div>
+    <div class="settings-page__field">
+      <label class="flabel" for="wt-opt-lineheight">Line height</label>
+      <div class="select">
+        <select id="wt-opt-lineheight">
+          <option value="1.1">1.1</option>
+          <option value="1.2">1.2</option>
+          <option value="1.3">1.3</option>
+          <option value="1.4">1.4</option>
+        </select>
+      </div>
+    </div>
+    <div class="settings-page__field">
+      <label class="flabel" for="wt-opt-cursor">Cursor style</label>
+      <div class="select">
+        <select id="wt-opt-cursor">
+          <option value="block">Block</option>
+          <option value="underline">Underline</option>
+          <option value="bar">Bar</option>
+        </select>
+      </div>
+    </div>
+    <div class="settings-page__field">
+      <label class="flabel" for="wt-opt-blink">Cursor blink</label>
+      <div class="select">
+        <select id="wt-opt-blink" aria-describedby="wt-blink-hint">
+          <option value="on">On</option>
+          <option value="off">Off</option>
+        </select>
+      </div>
+      <p class="hint" id="wt-blink-hint" hidden>Your system asks for reduced motion, so the cursor does not blink.</p>
+    </div>
+    <div class="settings-page__field">
+      <label class="flabel" for="wt-opt-scrollback">Scrollback</label>
+      <div class="select">
+        <select id="wt-opt-scrollback" aria-describedby="wt-scrollback-hint">
+          <option value="1000">1000 lines</option>
+          <option value="5000">5000 lines</option>
+          <option value="10000">10000 lines</option>
+        </select>
+      </div>
+      <p class="hint" id="wt-scrollback-hint">Applies to tabs opened after saving.</p>
+    </div>
+    <div class="settings-page__actions">
+      <button type="button" class="btn btn--ghost" id="wt-settings-reset">Reset to defaults</button>
+      <button type="button" class="btn btn--primary" id="wt-settings-save">Save</button>
+    </div>
+  </div>
+</main>
 
 <dialog class="dialog" id="wt-newtab-dialog" aria-labelledby="wt-newtab-title">
   <h3 id="wt-newtab-title">New tab</h3>
@@ -111,7 +185,8 @@
   "default_target": default_target,
   "max_sessions": max_sessions,
   "cleartext": cleartext,
-  "session_hours": session_hours
+  "session_hours": session_hours,
+  "initial_view": initial_view
 } | tojson }}</script>
 
 </body>

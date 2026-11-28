@@ -69,6 +69,10 @@
   --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px;
   --space-12: 48px; --space-16: 64px;
 
+  /* Fixed heights — guidelines §4.1 */
+  --strip-h: 40px; --bar-h: 40px; --endbar-min-h: 56px;
+  --settings-head-h: 56px;
+
   /* Radii, borders, shadows — guidelines §5 */
   --radius-sm: 4px; --radius-md: 6px; --radius-lg: 10px;
   --border-w: 1px;
@@ -210,13 +214,20 @@
    =========================================================================== */
 .app {
   position: absolute; inset: 0;
-  display: grid; grid-template-rows: auto auto 1fr auto;
+  display: grid; grid-template-rows: auto 1fr auto auto;
+  grid-template-areas: "strip" "term" "endbar" "bar";
   background: var(--bg); overflow: hidden;
 }
+/* Placed by area, not by document order: the markup keeps the status bar before
+   the terminal so the tab order stays strip → bar → terminal → end bar. */
+.strip { grid-area: strip; }
+.term { grid-area: term; }
+.endbar { grid-area: endbar; }
+.statusbar { grid-area: bar; }
 
 /* ---- tab strip ---- */
 .strip {
-  height: 40px; display: flex; align-items: stretch; gap: 8px;
+  height: var(--strip-h); display: flex; align-items: stretch; gap: 8px;
   padding: 0 20px; background: var(--surface);
   border-bottom: 1px solid var(--border); min-width: 0;
 }
@@ -266,12 +277,15 @@
 }
 .badge svg { width: 12px; height: 12px; stroke: var(--warning); fill: none; stroke-width: 1.5; }
 
-/* ---- per-tab session header ---- */
-.session {
-  height: 40px; display: flex; align-items: center; gap: 12px;
+/* ---- per-tab status bar, at the screen edge ---- */
+.statusbar {
+  height: var(--bar-h); display: flex; align-items: center; gap: 12px;
   padding: 0 20px; background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  border-top: 1px solid var(--border);
+  box-shadow: var(--shadow-bar);
 }
+/* One shadow at the bottom of the page, never two. */
+.app:has(.endbar) .statusbar { box-shadow: none; }
 .status { display: inline-flex; align-items: center; gap: 8px; font: 500 13px/1 var(--font-ui); }
 .status__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
 .status--connecting .status__dot { background: var(--warning); }
@@ -279,10 +293,15 @@
 .status--closed .status__dot { background: var(--text-faint); }
 .status--failed .status__dot { background: var(--danger); }
 .status--connecting, .status--reconnecting { color: var(--text); }
-.session__target { font: 500 13px/1 var(--font-ui); color: var(--text-muted); }
-.session__target b { font-weight: 400; color: var(--text); }
-.session__spacer { margin-left: auto; }
-.session__actions { display: flex; gap: 8px; }
+.statusbar__target { font: 500 13px/1 var(--font-ui); color: var(--text-muted); }
+.statusbar__target b { font-weight: 400; color: var(--text); }
+.statusbar__spacer { margin-left: auto; }
+.statusbar__actions { display: flex; gap: 8px; }
+.statusbar__settings { display: flex; margin-left: 12px; }
+/* No tab open: the session fields go, Settings stays. */
+.statusbar.is-empty .status,
+.statusbar.is-empty .statusbar__target,
+.statusbar.is-empty .statusbar__actions { display: none; }
 
 /* ---- terminal ---- */
 .term {
@@ -319,7 +338,7 @@
 /* ---- end bar ---- */
 .endbar {
   display: flex; align-items: center; gap: 16px;
-  min-height: 56px; padding: 12px 20px;
+  min-height: var(--endbar-min-h); padding: 12px 20px;
   background: var(--surface); border-top: 1px solid var(--border);
   box-shadow: var(--shadow-bar);
 }
@@ -333,7 +352,8 @@
 
 /* ---- centred panel and scrim ---- */
 .scrim {
-  position: absolute; inset: 80px 0 0 0; background: var(--overlay);
+  position: absolute; inset: var(--strip-h) 0 var(--bar-h) 0;
+  background: var(--overlay);
   display: grid; place-items: center; padding: 24px;
 }
 .scrim--full { inset: 0; }
@@ -354,7 +374,7 @@
 
 /* ---- empty state ---- */
 .empty {
-  position: absolute; inset: 40px 0 0 0;
+  position: absolute; inset: var(--strip-h) 0 var(--bar-h) 0;
   display: grid; place-items: center; padding: 24px; background: var(--bg);
 }
 
@@ -380,14 +400,48 @@
   border-bottom: 1.5px solid var(--text-muted); transform: rotate(45deg);
 }
 .dialog__actions { display: flex; justify-content: flex-end; gap: 8px; }
+.dialog__actions .btn--ghost { margin-right: auto; }
+.dialog__field .flabel { color: var(--text-muted); }
+.dialog__field .hint { margin: 6px 0 0; }
+
+/* ---- settings page ---- */
+.settings-page {
+  position: absolute; inset: 0; z-index: 200;
+  overflow-y: auto; background: var(--bg);
+}
+.settings-page__header {
+  height: var(--settings-head-h); padding: 0 var(--space-5);
+  display: flex; align-items: center; gap: var(--space-4);
+  background: var(--surface); border-bottom: 1px solid var(--border);
+}
+.settings-page__title { margin: 0; font: 600 18px/1.3 var(--font-ui); }
+.settings-page__body {
+  max-width: 560px; margin: 0 auto;
+  padding: var(--space-8) var(--space-5) var(--space-12);
+}
+.settings-page__lead {
+  margin: 0 0 var(--space-6);
+  font-size: 14px; color: var(--text-muted);
+}
+.settings-page__field { margin: 0 0 var(--space-4); }
+.settings-page__field .flabel { color: var(--text-muted); }
+.settings-page__field .hint { margin: 6px 0 0; }
+.settings-page__field .select { max-width: 320px; }
+.settings-page__actions {
+  display: flex; align-items: center; justify-content: flex-end;
+  gap: var(--space-2); margin-top: var(--space-6);
+}
+.settings-page__actions .btn--ghost { margin-right: auto; }
 
 /* ---- toast ---- */
 .toast {
-  position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
+  position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: calc(var(--bar-h) + 16px);
   max-width: 420px; padding: 8px 12px; border-radius: var(--radius-md);
   background: var(--surface-3); border: 1px solid var(--border);
   box-shadow: var(--shadow-toast); font-size: 13px; color: var(--text);
 }
+.app:has(.endbar) .toast { bottom: calc(var(--bar-h) + var(--endbar-min-h) + 16px); }
 
 /* ---- focus ring on the terminal ---- */
 .term.is-focus::after {
@@ -398,7 +452,7 @@
 /* The 900 frame's own rules, copied from screen-console-900.html: the narrowest
    supported width, a 16 px gutter, and a tablist that is the only scroller. */
 .frame--900 .strip,
-.frame--900 .session { padding-left: var(--space-4); padding-right: var(--space-4); }
+.frame--900 .statusbar { padding-left: var(--space-4); padding-right: var(--space-4); }
 .frame--900 .tab { flex: 0 0 auto; }
 .scroller {
   position: relative; display: flex;
@@ -498,6 +552,7 @@ body {
       <a href="#s03">Tabs</a>
       <a href="#s09">Dialogs</a>
       <a href="#s10">900 px</a>
+      <a href="#s11">Settings</a>
     </nav>
   </div>
 </header>
@@ -535,7 +590,7 @@ body {
 <section class="shot" id="s02">
   <h2 class="lbl">02 · Connected, one shell</h2>
   <div class="fw">
-    <div class="frame" role="img" aria-label="Console with one connected tab on the local shell: the tab strip holds the active tab labelled Local shell, New tab and the cleartext badge; the session row reads Connected, Target Local shell, with Paste enabled and Copy disabled; the terminal shows a Zephyr build with two warnings, a memory report, a git log graph, a passing host test run, and a prompt with a block cursor.">
+    <div class="frame" role="img" aria-label="Console with one connected tab on the local shell: the tab strip holds the active tab labelled Local shell, New tab and the cleartext badge; the status bar at the bottom reads Connected, Target Local shell, with Paste enabled, Copy disabled and Settings beside them; the terminal shows a Zephyr build with two warnings, a memory report, a git log graph, a passing host test run, and a prompt with a block cursor.">
                 <div class="app">
                   <div class="strip">
                     <div class="tablist" role="tablist" aria-label="Open tabs">
@@ -545,11 +600,11 @@ body {
                     <span class="strip__spacer"></span>
                     <span class="badge"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5" width="8" height="6" rx="1"/><path d="M4 5V3.5a2 2 0 0 1 4 0V5"/></svg>Cleartext</span>
                   </div>
-                  <div class="session">
+                  <div class="statusbar">
                     <span class="status"><i class="status__dot"></i>Connected</span>
-                    <span class="session__target">Target <b>Local shell</b></span>
-                    <span class="session__spacer"></span>
-                    <span class="session__actions"><a class="btn btn--secondary">Paste</a><a class="btn btn--secondary is-disabled">Copy</a></span>
+                    <span class="statusbar__target">Target <b>Local shell</b></span>
+                    <span class="statusbar__spacer"></span>
+                    <span class="statusbar__actions"><a class="btn btn--secondary">Paste</a><a class="btn btn--secondary is-disabled">Copy</a></span><span class="statusbar__settings"><span class="btn btn--secondary">Settings</span></span>
                   </div>
                   <div class="term is-focus">
                     <!-- Rows must be adjacent. A newline inside <pre> renders as an empty 18.2 px line. -->
@@ -558,13 +613,13 @@ body {
                 </div>
               </div>
   </div>
-  <p class="cap">Two header rows, then nothing but the terminal buffer.</p>
+  <p class="cap">A strip above, a status bar below, and the buffer between them.</p>
 </section>
 
 <section class="shot" id="s03">
   <h2 class="lbl">03 · Several shells at once</h2>
   <div class="fw">
-    <div class="frame" role="img" aria-label="Console with four tabs: the first is active and holds an nvim buffer of a UART driver with line numbers and a vim statusline, tabs two and three are hidden shells with live sockets, the fourth has ended and shows a hollow ring, and the session header reads Connected for the local shell.">
+    <div class="frame" role="img" aria-label="Console with four tabs: the first is active and holds an nvim buffer of a UART driver with line numbers and a vim statusline, tabs two and three are hidden shells with live sockets, the fourth has ended and shows a hollow ring, the status bar at the bottom reads Connected for the local shell.">
 
                 <div class="app">
                   <div class="strip">
@@ -579,11 +634,11 @@ body {
                     <span class="badge"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5" width="8" height="6" rx="1"/><path d="M4 5V3.5a2 2 0 0 1 4 0V5"/></svg>Cleartext</span>
                   </div>
 
-                  <div class="session">
+                  <div class="statusbar">
                     <span class="status"><span class="status__dot"></span>Connected</span>
-                    <span class="session__target">Target <b>Local shell</b></span>
-                    <span class="session__spacer"></span>
-                    <span class="session__actions"><span class="btn btn--secondary">Paste</span><span class="btn btn--secondary">Copy</span></span>
+                    <span class="statusbar__target">Target <b>Local shell</b></span>
+                    <span class="statusbar__spacer"></span>
+                    <span class="statusbar__actions"><span class="btn btn--secondary">Paste</span><span class="btn btn--secondary">Copy</span></span><span class="statusbar__settings"><span class="btn btn--secondary">Settings</span></span>
                   </div>
 
                   <div class="term is-focus">
@@ -630,7 +685,7 @@ body {
 
               </div>
   </div>
-  <p class="cap">Four tabs, one ended; only the active tab owns the header.</p>
+  <p class="cap">Four tabs, one ended; only the active tab owns the status bar.</p>
 </section>
 
 <section class="shot" id="s04">
@@ -657,11 +712,11 @@ body {
                     <span class="badge"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5" width="8" height="6" rx="1"/><path d="M4 5V3.5a2 2 0 0 1 4 0V5"/></svg>Cleartext</span>
                   </div>
 
-                  <div class="session">
+                  <div class="statusbar">
                     <span class="status"><span class="status__dot"></span>Connected</span>
-                    <span class="session__target">Target <b>Local shell</b></span>
-                    <span class="session__spacer"></span>
-                    <span class="session__actions"><span class="btn btn--secondary">Paste</span><span class="btn btn--secondary is-disabled">Copy</span></span>
+                    <span class="statusbar__target">Target <b>Local shell</b></span>
+                    <span class="statusbar__spacer"></span>
+                    <span class="statusbar__actions"><span class="btn btn--secondary">Paste</span><span class="btn btn--secondary is-disabled">Copy</span></span><span class="statusbar__settings"><span class="btn btn--secondary">Settings</span></span>
                   </div>
 
                   <div class="term">
@@ -686,7 +741,7 @@ body {
 <section class="shot" id="s05">
   <h2 class="lbl">05 · Connection lost</h2>
   <div class="fw">
-    <div class="frame" role="img" aria-label="Console with one ended tab after a lost connection: the header reads Closed, the terminal keeps build output cut off mid-line, and the end bar reads Connection lost. with Reconnect focused.">
+    <div class="frame" role="img" aria-label="Console with one ended tab after a lost connection: the status bar reads Closed, the terminal keeps build output cut off mid-line, and the end bar reads Connection lost. with Reconnect focused.">
       <div class="app">
         <div class="strip">
           <div class="tablist" role="tablist" aria-label="Open tabs">
@@ -696,11 +751,11 @@ body {
           <span class="strip__spacer"></span>
           <span class="badge"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5" width="8" height="6" rx="1"/><path d="M4 5V3.5a2 2 0 0 1 4 0V5"/></svg>Cleartext</span>
         </div>
-        <div class="session">
+        <div class="statusbar">
           <span class="status status--closed"><span class="status__dot"></span>Closed</span>
-          <span class="session__target">Target <b>Local shell</b></span>
-          <span class="session__spacer"></span>
-          <span class="session__actions"><span class="btn btn--secondary is-disabled">Paste</span><span class="btn btn--secondary is-disabled">Copy</span></span>
+          <span class="statusbar__target">Target <b>Local shell</b></span>
+          <span class="statusbar__spacer"></span>
+          <span class="statusbar__actions"><span class="btn btn--secondary is-disabled">Paste</span><span class="btn btn--secondary is-disabled">Copy</span></span><span class="statusbar__settings"><span class="btn btn--secondary">Settings</span></span>
         </div>
         <div class="term">
           <span class="row"><span class="a-green">shaun@devbox</span>:<span class="a-bblue">~/bench/fw</span>$ git pull --ff-only</span>
@@ -735,7 +790,7 @@ body {
 <section class="shot" id="s06">
   <h2 class="lbl">06 · Reconnect starts a new shell</h2>
   <div class="fw">
-    <div class="frame" role="img" aria-label="Console after a lost connection: four tabs with the third active and marked busy, the session header reads Reconnecting for ssh bench-01 with both actions disabled, the terminal is cleared, and a panel reads Starting a new shell with the sentence that the previous session is not restored and a Cancel button.">
+    <div class="frame" role="img" aria-label="Console after a lost connection: four tabs with the third active and marked busy, the status bar reads Reconnecting for ssh bench-01 with both clipboard actions disabled, the terminal is cleared, and a panel reads Starting a new shell with the sentence that the previous session is not restored and a Cancel button.">
       <div class="app">
         <div class="strip">
           <div class="tablist" role="tablist" aria-label="Open tabs">
@@ -749,11 +804,11 @@ body {
           <span class="badge"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5" width="8" height="6" rx="1"/><path d="M4 5V3.5a2 2 0 0 1 4 0V5"/></svg>Cleartext</span>
         </div>
 
-        <div class="session">
+        <div class="statusbar">
           <span class="status status--reconnecting"><span class="status__dot"></span>Reconnecting&#8230;</span>
-          <span class="session__target">Target <b>ssh bench-01</b></span>
-          <span class="session__spacer"></span>
-          <span class="session__actions"><span class="btn btn--secondary is-disabled">Paste</span><span class="btn btn--secondary is-disabled">Copy</span></span>
+          <span class="statusbar__target">Target <b>ssh bench-01</b></span>
+          <span class="statusbar__spacer"></span>
+          <span class="statusbar__actions"><span class="btn btn--secondary is-disabled">Paste</span><span class="btn btn--secondary is-disabled">Copy</span></span><span class="statusbar__settings"><span class="btn btn--secondary">Settings</span></span>
         </div>
 
         <div class="term"></div>
@@ -774,7 +829,7 @@ body {
 <section class="shot" id="s07">
   <h2 class="lbl">07 · The server is full</h2>
   <div class="fw">
-    <div class="frame" role="img" aria-label="Console after the server refused a new tab for capacity: the tab is kept with a failed dot, the header reads Failed, and a panel over the empty terminal reads Session limit reached with a Try again button.">
+    <div class="frame" role="img" aria-label="Console after the server refused a new tab for capacity: the tab is kept with a failed dot, the status bar reads Failed, and a panel over the empty terminal reads Session limit reached with a Try again button.">
 
               <div class="app">
                 <div class="strip">
@@ -786,11 +841,11 @@ body {
                   <span class="badge"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5" width="8" height="6" rx="1"/><path d="M4 5V3.5a2 2 0 0 1 4 0V5"/></svg>Cleartext</span>
                 </div>
 
-                <div class="session">
+                <div class="statusbar">
                   <span class="status status--failed"><span class="status__dot"></span>Failed</span>
-                  <span class="session__target">Target <b>ssh bench-01</b></span>
-                  <span class="session__spacer"></span>
-                  <span class="session__actions"><span class="btn btn--secondary is-disabled">Paste</span><span class="btn btn--secondary is-disabled">Copy</span></span>
+                  <span class="statusbar__target">Target <b>ssh bench-01</b></span>
+                  <span class="statusbar__spacer"></span>
+                  <span class="statusbar__actions"><span class="btn btn--secondary is-disabled">Paste</span><span class="btn btn--secondary is-disabled">Copy</span></span><span class="statusbar__settings"><span class="btn btn--secondary">Settings</span></span>
                 </div>
 
                 <div class="term"></div>
@@ -812,7 +867,7 @@ body {
 <section class="shot" id="s08">
   <h2 class="lbl">08 · No shells open</h2>
   <div class="fw">
-    <div class="frame" role="img" aria-label="Console with no tabs: the 40 px strip holds a New tab button and the cleartext badge, the session row is absent, and a centred panel reads No open tabs with the sentence Open a tab to start a shell on a target. above a focused primary New tab button.">
+    <div class="frame" role="img" aria-label="Console with no tabs: the 40 px strip holds a New tab button and the cleartext badge, a centred panel reads No open tabs with the sentence Open a tab to start a shell on a target above a focused primary New tab button, and the status bar at the bottom edge shows only a Settings button.">
                 <div class="app">
                   <div class="strip">
                     <a class="btn btn--secondary strip__new"><i class="plus" aria-hidden="true"></i>New tab</a>
@@ -826,10 +881,14 @@ body {
                       <div class="panel__actions"><a class="btn btn--primary is-focus">New tab</a></div>
                     </div>
                   </div>
+                  <div class="statusbar is-empty">
+                    <span class="statusbar__spacer"></span>
+                    <span class="statusbar__settings"><span class="btn btn--secondary">Settings</span></span>
+                  </div>
                 </div>
               </div>
   </div>
-  <p class="cap">One panel, one button, and no session header.</p>
+  <p class="cap">One panel, one button, and a status bar that keeps only Settings.</p>
 </section>
 
 <section class="shot" id="s09">
@@ -850,11 +909,11 @@ body {
                     <span class="badge"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5" width="8" height="6" rx="1"/><path d="M4 5V3.5a2 2 0 0 1 4 0V5"/></svg>Cleartext</span>
                   </div>
 
-                  <div class="session">
+                  <div class="statusbar">
                     <span class="status"><span class="status__dot"></span>Connected</span>
-                    <span class="session__target">Target <b>Local shell</b></span>
-                    <span class="session__spacer"></span>
-                    <span class="session__actions"><span class="btn btn--secondary">Paste</span><span class="btn btn--secondary is-disabled">Copy</span></span>
+                    <span class="statusbar__target">Target <b>Local shell</b></span>
+                    <span class="statusbar__spacer"></span>
+                    <span class="statusbar__actions"><span class="btn btn--secondary">Paste</span><span class="btn btn--secondary is-disabled">Copy</span></span><span class="statusbar__settings"><span class="btn btn--secondary">Settings</span></span>
                   </div>
 
                   <div class="term">
@@ -899,11 +958,11 @@ body {
                     <span class="badge"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5" width="8" height="6" rx="1"/><path d="M4 5V3.5a2 2 0 0 1 4 0V5"/></svg>Cleartext</span>
                   </div>
 
-                  <div class="session">
+                  <div class="statusbar">
                     <span class="status"><span class="status__dot"></span>Connected</span>
-                    <span class="session__target">Target <b>Local shell</b></span>
-                    <span class="session__spacer"></span>
-                    <span class="session__actions"><span class="btn btn--secondary">Paste</span><span class="btn btn--secondary is-disabled">Copy</span></span>
+                    <span class="statusbar__target">Target <b>Local shell</b></span>
+                    <span class="statusbar__spacer"></span>
+                    <span class="statusbar__actions"><span class="btn btn--secondary">Paste</span><span class="btn btn--secondary is-disabled">Copy</span></span><span class="statusbar__settings"><span class="btn btn--secondary">Settings</span></span>
                   </div>
 
                   <div class="term">
@@ -942,7 +1001,7 @@ body {
   <h2 class="lbl">10 · Laptop width, 900 px</h2>
   <div class="fw fw--900">
     <div class="frame frame--900" role="img"
-                   aria-label="The console at 900 by 800 during a live session: five tabs with the second one active, a session header reading Connected for the local shell, and a build log of about 103 columns ending at a shell prompt.">
+                   aria-label="The console at 900 by 800 during a live session: five tabs with the second one active, the status bar at the bottom reading Connected for the local shell, and a build log of about 103 columns ending at a shell prompt.">
                 <div class="app">
 
                   <!-- Row 1 · tab strip, page-level -->
@@ -982,18 +1041,21 @@ body {
                     </div>
                   </div>
 
-                  <!-- Row 2 · session header, belongs to the active tab -->
-                  <div class="session">
+                  <!-- Status bar — bottom edge, placed by grid area -->
+                  <div class="statusbar">
                     <span class="status"><span class="status__dot"></span>Connected</span>
-                    <span class="session__target">Target&nbsp; <b>Local shell</b></span>
-                    <span class="session__spacer"></span>
-                    <span class="session__actions">
+                    <span class="statusbar__target">Target&nbsp; <b>Local shell</b></span>
+                    <span class="statusbar__spacer"></span>
+                    <span class="statusbar__actions">
                       <span class="btn btn--secondary">Paste</span>
                       <span class="btn btn--secondary is-disabled">Copy</span>
                     </span>
+                    <span class="statusbar__settings">
+                      <span class="btn btn--secondary">Settings</span>
+                    </span>
                   </div>
 
-                  <!-- Row 3 · terminal, 12 / 16 / 16 padding, 14 px / 1.3 -->
+                  <!-- Terminal — 12 / 16 / 16 padding, 14 px / 1.3 -->
                   <div class="term">
                     <span class="row"><span class="a-green">shaun@devbox</span>:<span class="a-blue">~/webterminal</span>$ make -j8</span>
                     <span class="row">[ 10%] Building C object CMakeFiles/fw.dir/src/drivers/gpio.c.o</span>
@@ -1038,6 +1100,77 @@ body {
               </div>
   </div>
   <p class="cap">Both rows stay one line; the tab strip is the only scroller.</p>
+</section>
+
+<section class="shot" id="s11">
+  <h2 class="lbl">11 · Settings</h2>
+  <div class="fw">
+    <div class="frame" role="img"
+         aria-label="The Settings page over a live console: a 56 px header holds a Back link and the title Settings; a 560 px centred column holds the sentence that these are terminal preferences for this browser, five rows each with a label and a select — font size 14 px, line height 1.3, cursor style Block, cursor blink On, scrollback 5000 lines with the hint that it applies to tabs opened after saving — and an action row with Reset to defaults at the far left and Save at the right.">
+      <div class="app">
+
+        <div class="strip">
+          <div class="tablist" role="tablist" aria-label="Open tabs">
+            <div class="tab is-active" aria-selected="true"><i class="tab__mark"></i><span class="tab__label">Local shell</span><span class="tab__x"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></span></div>
+          </div>
+          <a class="btn btn--secondary strip__new"><i class="plus" aria-hidden="true"></i>New tab</a>
+          <span class="strip__spacer"></span>
+          <span class="badge"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5" width="8" height="6" rx="1"/><path d="M4 5V3.5a2 2 0 0 1 4 0V5"/></svg>Cleartext</span>
+        </div>
+
+        <div class="statusbar">
+          <span class="status"><span class="status__dot"></span>Connected</span>
+          <span class="statusbar__target">Target <b>Local shell</b></span>
+          <span class="statusbar__spacer"></span>
+          <span class="statusbar__actions"><span class="btn btn--secondary">Paste</span><span class="btn btn--secondary is-disabled">Copy</span></span><span class="statusbar__settings"><span class="btn btn--secondary">Settings</span></span>
+        </div>
+
+        <div class="term">
+          <span class="row"><span class="a-green">shaun@devbox</span>:<span class="a-bblue">~</span>$ stty size</span>
+          <span class="row">38 103</span>
+          <span class="row"><span class="a-green">shaun@devbox</span>:<span class="a-bblue">~</span>$ <span class="cursor"></span></span>
+        </div>
+
+      </div>
+
+      <div class="settings-page" role="region" aria-labelledby="s11-title">
+          <div class="settings-page__header">
+            <a class="btn btn--secondary" href="#s11"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M11.5 7h-9M6 3.5 2.5 7 6 10.5"/></svg>Back</a>
+            <h3 class="settings-page__title" id="s11-title">Settings</h3>
+          </div>
+          <div class="settings-page__body">
+            <p class="settings-page__lead">Terminal preferences for this browser.</p>
+            <div class="settings-page__field">
+              <label class="flabel">Font size</label>
+              <div class="select">14 px</div>
+            </div>
+            <div class="settings-page__field">
+              <label class="flabel">Line height</label>
+              <div class="select">1.3</div>
+            </div>
+            <div class="settings-page__field">
+              <label class="flabel">Cursor style</label>
+              <div class="select">Block</div>
+            </div>
+            <div class="settings-page__field">
+              <label class="flabel">Cursor blink</label>
+              <div class="select">On</div>
+            </div>
+            <div class="settings-page__field">
+              <label class="flabel">Scrollback</label>
+              <div class="select">5000 lines</div>
+              <p class="hint">Applies to tabs opened after saving.</p>
+            </div>
+            <div class="settings-page__actions">
+              <span class="btn btn--ghost">Reset to defaults</span>
+              <span class="btn btn--primary">Save</span>
+            </div>
+          </div>
+        </div>
+
+    </div>
+  </div>
+  <p class="cap">A page, not a dialog: Back discards, Save applies and returns to the shells.</p>
 </section>
 
 </main>

@@ -121,3 +121,28 @@ The operator edits `[allow].clients` and restarts. Existing connections are
 dropped by the restart; new ones are checked against the new list. No dynamic
 reload — a config change requires a restart by design, so a typo cannot lock
 the operator out of a live session mid-edit.
+
+## F9 — Settings page
+
+1. The user clicks `Settings` in the status bar. The page opens in place: the URL
+   becomes `/settings` through `history.pushState`, the document does not reload,
+   and every open tab and its socket keep running.
+2. The five controls are filled from the page's current settings on every open;
+   `localStorage` is read once at start-up, and a failed write keeps this page's
+   values.
+3. `Save` reads the controls, applies font size, line height, cursor style and
+   blink to every open tab, refits the active tab, persists the five values, closes
+   the page, returns focus to the `Settings` link, and toasts `Settings saved.`
+4. `Back` or Escape closes the page and changes nothing. Browser Back closes it
+   too; Forward reopens it. A direct `GET /settings` renders the page already
+   visible, with no tab opened behind it, and closing it opens the default target.
+
+Branches:
+
+- **Storage blocked or full.** The values apply for this page; the toast reads
+  `Settings applied for this page only.` Nothing else changes.
+- **Expired cookie.** A direct `GET /settings` is `302 → /login`. After signing
+  in the user lands on `/`, not on `/settings`; no `next` parameter exists.
+- **Session ends while the page is open.** The end bar and the closed state are
+  there when the page closes; the polite live region announces it immediately.
+  Nothing reconnects on its own.

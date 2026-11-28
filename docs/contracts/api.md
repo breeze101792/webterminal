@@ -13,6 +13,7 @@ certificate is self-signed and pinning is the user's choice.
 | Method | Path | Auth required | Success | Failure |
 |---|---|---|---|---|
 | `GET` | `/` | cookie | `200` console HTML | `302 → /login`; `403` off-list; `400` bad `Host` |
+| `GET` | `/settings` | cookie | `200` the same console document with the Settings page visible and the console `inert` | `302 → /login`; `403` off-list; `400` bad `Host` |
 | `GET` | `/login` | none (allowlist + `Host` still apply) | `200` form | `302 → /` if already authenticated; `403`; `400` |
 | `POST` | `/login` | none | `303 → /`, sets cookie | `401` wrong password; `429` throttled with `Retry-After`; `400` bad `Host` or bad `Origin`; `403` off-list |
 | `GET` | `/api/capacity` | cookie | `200` JSON `{"max":N,"used":N,"full":bool}` | `302 → /login`; `403`; `400` |
@@ -26,6 +27,14 @@ Rules that are not negotiable:
 - The exemption from the *cookie* check is by **endpoint name**, a fixed set
   `{login, static}`, never by path prefix. A new route is authenticated by
   default.
+- `/settings` is a second URL for the console document, not a second page. It
+  carries the page-view flag that the template uses to render the Settings page
+  already visible and the console `inert`, so a reload or a bookmark lands on
+  the page without a flash. The console's in-place link never fetches it; it
+  pushes the URL with `history.pushState`, which is why no session is lost.
+- An unauthenticated `GET /settings` is `302 → /login` like `/`. A successful
+  login always returns to `/`, not to the page that was originally requested;
+  the user clicks `Settings` again. No `next` parameter exists.
 - The capacity check **and the reservation** both happen in the gate for the
   WS endpoint, before the upgrade. A full server never sends `101`: the client
   gets `503`. The reservation is what bounds concurrent forks; there is no

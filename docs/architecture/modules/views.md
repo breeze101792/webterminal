@@ -11,16 +11,23 @@
 
 ## PROVIDES
 
-### `index`
+### `index` and `settings`
 
 ```python
 def index() -> str
+def settings() -> str
 ```
 
-Renders the console HTML: target list (`id`, `label` only), the cleartext flag,
-and the socket base path. `Cache-Control: no-store`. Everything inserted with
-`textContent` or Jinja autoescape; no user- or config-derived value reaches an
-attribute without escaping.
+Both render `console.html` through one private helper. `index` passes
+`initial_view="console"`; `settings` passes `initial_view="settings"`, which the
+template uses to reveal the Settings page server-side and mark `#wt-app` inert.
+Same context in both cases: the target list (`id`, `label` only), the cleartext
+flag, `max_sessions`, and `session_hours`. `Cache-Control: no-store`.
+Everything inserted with `textContent` or Jinja autoescape; no user- or
+config-derived value reaches an attribute without escaping.
+
+`settings` is registered like any other view. It is **not** added to the
+cookie-exempt set in `app.py`, so the default gate authenticates it.
 
 ### `login`
 
@@ -236,6 +243,7 @@ vendored assets.
 | No `101` without a cookie, under gunicorn gthread | integration: raw WS client asserts the HTTP status line is `401` and no `Upgrade` header | T-0050 | host |
 | Refusal order: allowlist → cookie → Host/Origin → capacity | integration: four requests each failing exactly one check | T-0051 | host |
 | `403` off-list on `/login` and `/static` too | integration | T-0052 | host |
+| `/settings` is authenticated by the default gate and renders the page view | integration: matrix row plus template assertion | T-0069 | host |
 | Unknown target → `404` before upgrade | integration | T-0053 | host |
 | Capacity: pre-upgrade `503` with `Retry-After` | integration: `max=1`, one open socket, second request | T-0054 | host |
 | Capacity decided before the upgrade: no fork on refusal, and the next attempt after a release succeeds | integration: fork count unchanged on `503`, then close one session and retry | T-0055 | host |

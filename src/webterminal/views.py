@@ -37,15 +37,13 @@ _CONTROL_KEYS = frozenset({"type", "cols", "rows"})
 def index() -> str:
     """Render the console page for an authenticated request."""
 
-    cfg: Config = _state()["config"]
-    return render_template(
-        "console.html",
-        targets=[{"id": target.id, "label": target.label} for target in cfg.targets],
-        default_target=cfg.targets[0].id,
-        max_sessions=cfg.max_sessions,
-        cleartext=not cfg.cookie_secure,
-        session_hours=cfg.session_ttl_s // 3600,
-    )
+    return _render_console("console")
+
+
+def settings() -> str:
+    """Render the console page with the Settings page already open."""
+
+    return _render_console("settings")
 
 
 def login() -> Response | str:
@@ -239,6 +237,21 @@ def ws(ws: Any, target_id: str) -> None:
                     session.close_reason,
                     session.exit_status,
                 )
+
+
+def _render_console(initial_view: str) -> str:
+    """Render the console document in the requested view."""
+
+    cfg: Config = _state()["config"]
+    return render_template(
+        "console.html",
+        initial_view=initial_view,
+        targets=[{"id": target.id, "label": target.label} for target in cfg.targets],
+        default_target=cfg.targets[0].id,
+        max_sessions=cfg.max_sessions,
+        cleartext=not cfg.cookie_secure,
+        session_hours=cfg.session_ttl_s // 3600,
+    )
 
 
 def _sender_loop(ws: Any, session: TerminalSession, sid: str) -> None:

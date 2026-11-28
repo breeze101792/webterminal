@@ -67,6 +67,16 @@ POST /login
   → view: set cookie {exp, pw}                                   303 → /
 ```
 
+### Settings page
+
+```
+GET /settings
+  → before_request: allowlist → cookie → Host                    302/403/400
+  → view: same context as /, initial_view="settings"            200, page visible
+  → page: fill five selects from localStorage; Save applies them, writes localStorage
+  → no server call, no session change; the console stays in the document and inert
+```
+
 ### Terminal
 
 ```

@@ -77,7 +77,7 @@ def test_endpoint_and_check_matrix(server_factory) -> None:
     cookie = live.login()
 
     # allowlist
-    for path in ("/", "/login", "/api/capacity", "/static/app.css"):
+    for path in ("/", "/settings", "/login", "/api/capacity", "/static/app.css"):
         assert live.request(path, source_address=OFFSITE).status == 403, path
     off_site = raw_upgrade(live.base_url, "local", source_address=OFFSITE)
     assert off_site.status == 403
@@ -85,6 +85,7 @@ def test_endpoint_and_check_matrix(server_factory) -> None:
 
     # cookie: enforced everywhere except login and static
     assert live.request("/").status == 302
+    assert live.request("/settings").status == 302
     assert live.request("/login").status == 200
     assert live.request("/static/app.css").status == 200
     assert live.request("/api/capacity").status == 302
@@ -92,6 +93,7 @@ def test_endpoint_and_check_matrix(server_factory) -> None:
 
     # Host: enforced everywhere, including the cookie-exempt page
     assert live.request("/", cookie=cookie, host=BAD_HOST).status == 400
+    assert live.request("/settings", cookie=cookie, host=BAD_HOST).status == 400
     assert live.request("/login", host=BAD_HOST).status == 400
     assert live.request("/api/capacity", cookie=cookie, host=BAD_HOST).status == 400
     bad_host = raw_upgrade(
@@ -102,6 +104,10 @@ def test_endpoint_and_check_matrix(server_factory) -> None:
 
     # Origin: the socket handshake and the login POST only
     assert live.request("/", cookie=cookie, headers={"Origin": BAD_ORIGIN}).status == 200
+    assert (
+        live.request("/settings", cookie=cookie, headers={"Origin": BAD_ORIGIN}).status
+        == 200
+    )
     assert live.request("/api/capacity", cookie=cookie, headers={"Origin": BAD_ORIGIN}).status == 200
     assert live.request("/login", headers={"Origin": BAD_ORIGIN}).status == 200
     bad_origin = raw_upgrade(live.base_url, "local", cookie=cookie, origin=BAD_ORIGIN)
@@ -111,6 +117,29 @@ def test_endpoint_and_check_matrix(server_factory) -> None:
         "/login", method="POST", body="password=x", headers={**FORM, "Origin": BAD_ORIGIN}
     )
     assert wrong_post.status == 400
+
+
+def test_settings_page_is_the_console_with_the_page_open(server) -> None:
+    """T-0069: `/settings` serves the page view; `/` serves the console view."""
+
+    cookie = server.default_cookie
+    console = server.request("/", cookie=cookie)
+    page = server.request("/settings", cookie=cookie)
+    assert console.status == 200
+    assert page.status == 200
+
+    console_html = console.body.decode("utf-8")
+    page_html = page.body.decode("utf-8")
+
+    assert 'id="wt-settings-page" hidden' in console_html
+    assert 'id="wt-app" inert' not in console_html
+    assert '"initial_view": "console"' in console_html
+    assert 'id="wt-settings-page" hidden' not in page_html
+    assert 'id="wt-app" inert' in page_html
+    assert '"initial_view": "settings"' in page_html
+    assert "<title>Settings — Web terminal</title>" in page_html
+    assert "wt-settings-dialog" not in console_html
+    assert "wt-settings-dialog" not in page_html
 
 
 def test_capacity_applies_only_to_the_socket_route(server_factory) -> None:
@@ -124,6 +153,7 @@ def test_capacity_applies_only_to_the_socket_route(server_factory) -> None:
     assert wait_until(lambda: len(live.session_pids()) == 1, timeout=5.0)
 
     assert live.request("/", cookie=cookie).status == 200
+    assert live.request("/settings", cookie=cookie).status == 200
     assert live.request("/login").status == 200
     capacity = live.request("/api/capacity", cookie=cookie)
     assert capacity.status == 200
